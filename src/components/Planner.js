@@ -82,6 +82,13 @@ import FocusTimer             from '@/components/FocusTimer'
 import SettingsMenu           from '@/components/SettingsMenu'
 import OfflineIndicator       from '@/components/OfflineIndicator'
 import OnboardingWizard, { shouldShowOnboarding, resetOnboarding } from '@/components/OnboardingWizard'
+import SignedOutDialog from '@/components/SignedOutDialog'
+import {
+  hasSignedInMarker,
+  isSignedInMarkerClearedEvent,
+  performDeliberateSignOut,
+  createAuthSession,
+} from '@/lib/signedInMarker'
 import { expandRecurring, expandRecurringTodo } from '@/lib/recurrence'
 import { updateStreak } from '@/components/WeeklyRecap'
 import { updateAppBadge } from '@/lib/appBadge'
@@ -463,14 +470,19 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
   const now = useNow(60_000)
   const [weather,      setWeather]      = useState(null)
   const [militaryTime, setMilitaryTime] = useState(() => readStored('lv-clock-24h', false))
-  const [currentUser,  setCurrentUser]  = useState(null)
+  const [currentUser,   setCurrentUser]   = useState(null)
+  const [showSignedOut, setShowSignedOut] = useState(false)
+  const [authResolved,  setAuthResolved]  = useState(false)
+  const authSessionRef  = useRef(null)
+  const mergeAttempts   = useRef(0)
+  const mergeRetryTimer = useRef(null)
   const windowWidth = useWindowWidth()
   const isMobile  = windowWidth < 640
   const isTablet  = windowWidth >= 640 && windowWidth < 1100
 
   // ── Global keyboard shortcuts ──────────────────────────────────────────────
   // anyModalOpen suppresses non-Escape shortcuts while a blocking overlay is visible.
-  const anyModalOpen = eventModal.open || showTodoModal || showGoogleSettings || showCanvasSettings || showClassModal || canvasTodoModal || showSearchPopup || showHelpOverlay
+  const anyModalOpen = eventModal.open || showTodoModal || showGoogleSettings || showCanvasSettings || showClassModal || canvasTodoModal || showSearchPopup || showHelpOverlay || showSignedOut
   /* Every dialog, including the ones this list never named (the event detail view,
      the exam and study-plan forms, the onboarding tour, a child panel's own modals) —
      straight from the dialog stack, so a new dialog can't be forgotten here. */
@@ -513,47 +525,98 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     return () => cancelIdle(id)
   }, [])
 
+  const stopSyncTimers = useCallback(() => {
+    clearTimeout(mergeRetryTimer.current)
+    mergeRetryTimer.current = null
+    clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = null
+    mergeStarted.current = false
+    hasMergedCloud.current = false
+    mergeAttempts.current = 0
+  }, [])
+
+  const stopSyncLoops = useCallback(() => {
+    stopSyncTimers()
+    setSyncStalled(false)
+  }, [stopSyncTimers])
+
+  const handleLogoutSubmit = useCallback(() => {
+    performDeliberateSignOut(authSessionRef.current)
+  }, [])
+
   useEffect(() => {
     if (demo) return
+    if (showSignedOut) return
+    // Returning devices wait for /api/auth/me so the signed-out dialog always
+    // opens before onboarding when a previous session expired.
+    if (hasSignedInMarker() && (!authResolved || !currentUser)) return
     // Small delay so the app renders first, then the wizard slides in gracefully
     const id = setTimeout(() => { if (shouldShowOnboarding()) setShowOnboarding(true) }, 600)
     return () => clearTimeout(id)
-  }, [demo])
+  }, [demo, showSignedOut, authResolved, currentUser])
 
   // If the user was on the mobile-only 'settings' tab and the window grows past mobile breakpoint,
   // redirect them to calendar so they don't land on a blank screen. Done during render rather
   // than in an effect, so the blank frame never paints.
   if (!isMobile && activeNav === 'settings') setActiveNav('calendar')
 
-  // Fetch current user for display / logout. Retried on reconnect and on returning to
-  // the tab until the server has answered once: an app opened with no connection
-  // (which the service worker now makes possible) would otherwise stay signed out —
-  // and unsynced — until a reload. A 401 is an answer; a network error or 5xx is not.
+  // Fetch current user for display / logout, and re-check on resume/reconnect so
+  // an installed phone app left open catches an expired session. A 401 is an
+  // answer; a network error or 5xx is not and never opens the dialog or clears
+  // the signed-in marker.
   useEffect(() => {
     if (demo) return
-    let answered = false
-    let inFlight = false
-    const load = () => {
-      if (answered || inFlight) return
-      inFlight = true
-      fetch('/api/auth/me')
-        .then(r => {
-          if (r.status >= 500) throw new Error(`auth/me ${r.status}`)
-          return r.ok ? r.json() : null
-        })
-        .then(d => { answered = true; if (d?.user) setCurrentUser(d.user) })
-        .catch(() => {})
-        .finally(() => { inFlight = false })
+    let active = true
+    const session = createAuthSession({
+      resumeMinGapMs: AUTO_SYNC_ON_RETURN_MS,
+      onUser: user => {
+        if (!active) return
+        setCurrentUser(user)
+        setShowSignedOut(false)
+      },
+      onSignedOut: ({ showDialog }) => {
+        if (!active) return
+        stopSyncLoops()
+        setCurrentUser(null)
+        if (showDialog) {
+          setShowOnboarding(false)
+          setShowSignedOut(true)
+        } else {
+          setShowSignedOut(false)
+        }
+      },
+      onDeliberateSignOut: () => {
+        if (!active) return
+        stopSyncTimers()
+      },
+      onAuthResolved: () => {
+        if (!active) return
+        setAuthResolved(true)
+      },
+    })
+    authSessionRef.current = session
+
+    const check = () => { session.check() }
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    const onStorage = e => {
+      if (isSignedInMarkerClearedEvent(e)) session.handleCrossTabSignOut()
     }
-    const onVisible = () => { if (document.visibilityState === 'visible') load() }
-    load()
-    window.addEventListener('online', load)
+    check()
+    window.addEventListener('online', check)
+    window.addEventListener('focus', onVisible)
+    window.addEventListener('pageshow', onVisible)
+    window.addEventListener('storage', onStorage)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
-      window.removeEventListener('online', load)
+      active = false
+      if (authSessionRef.current === session) authSessionRef.current = null
+      window.removeEventListener('online', check)
+      window.removeEventListener('focus', onVisible)
+      window.removeEventListener('pageshow', onVisible)
+      window.removeEventListener('storage', onStorage)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [demo])
+  }, [demo, stopSyncLoops, stopSyncTimers])
 
   /* ── Initial cloud merge ──────────────────────────────────────────────────
      Pulls cloud data, merges it with local state, then pushes the merged result
@@ -571,8 +634,6 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
 
      So it retries now, with backoff, and on the two events that mean a retry is
      likely to work: coming back online, and returning to the tab. */
-  const mergeAttempts  = useRef(0)
-  const mergeRetryTimer = useRef(null)
   // Declared before the callback that uses it: the retry timer fires long after the
   // render that scheduled it, so it must reach the *current* callback, and reading a
   // ref declared further down would be a use-before-declaration.
@@ -598,6 +659,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     let cloud = null
     try {
       const res = await fetch('/api/sync')
+      if (res.status === 401) {
+        authSessionRef.current?.handleSyncUnauthorized()
+        return
+      }
       cloud = res.ok ? await res.json() : null
     } catch {
       cloud = null
@@ -708,6 +773,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(mergedPayload),
         }).then((res) => {
+          if (res.status === 401) {
+            authSessionRef.current?.handleSyncUnauthorized()
+            return
+          }
           if (res.ok) lastPushedRef.current = mergedFingerprint
           if (newEvents + newTodos > 0) {
             pushToast(
@@ -802,6 +871,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then(res => {
+      if (res.status === 401) {
+        authSessionRef.current?.handleSyncUnauthorized()
+        return false
+      }
       // Only remember it once the server has taken it. Recording the fingerprint
       // optimistically would make a failed push permanent: the collection would look
       // unchanged from then on and never be retried.
@@ -861,6 +934,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     autoSyncInFlight.current = true
     try {
       const res = await fetch('/api/sync')
+      if (res.status === 401) {
+        authSessionRef.current?.handleSyncUnauthorized()
+        return false
+      }
       if (!res.ok) return false
       const text  = await res.text()
       const cloud = text ? JSON.parse(text) : null
@@ -912,22 +989,35 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
        base rate, so an active handoff stays as responsive as it was. */
     let id = null
     let delay = AUTO_SYNC_ACTIVE_MS
+    let cancelled = false
 
     const tick = async () => {
       const changed = await autoSync()
+      if (cancelled || id === null || authSessionRef.current?.isSignedOut()) {
+        id = null
+        return
+      }
       delay = changed
         ? AUTO_SYNC_ACTIVE_MS
         : Math.min(delay * 2, AUTO_SYNC_IDLE_MAX_MS)
-      if (id !== null) id = setTimeout(tick, delay)
+      id = setTimeout(tick, delay)
     }
 
-    const startPolling = () => { if (id === null) id = setTimeout(tick, delay) }
+    const startPolling = () => {
+      if (cancelled || authSessionRef.current?.isSignedOut()) return
+      if (id === null) id = setTimeout(tick, delay)
+    }
     const stopPolling  = () => { if (id !== null) { clearTimeout(id); id = null } }
 
     let lastSync = Date.now()
     /* An explicit catch-up means the user is back and probably expects to see the
        other device's edits, so the back-off starts over. */
-    const syncNow = () => { lastSync = Date.now(); delay = AUTO_SYNC_ACTIVE_MS; autoSync() }
+    const syncNow = () => {
+      if (cancelled || authSessionRef.current?.isSignedOut()) return
+      lastSync = Date.now()
+      delay = AUTO_SYNC_ACTIVE_MS
+      autoSync()
+    }
 
     function onVisibilityChange() {
       if (document.visibilityState === 'visible') {
@@ -965,6 +1055,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     window.addEventListener('online', syncNow)
 
     return () => {
+      cancelled = true
       stopPolling()
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('focus', onReturn)
@@ -1154,6 +1245,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     setSyncingCloud(true)
     try {
       const res = await fetch('/api/sync')
+      if (res.status === 401) {
+        authSessionRef.current?.handleSyncUnauthorized()
+        return
+      }
       if (!res.ok) return
       const cloud = await res.json()
       if (!cloud) return
@@ -3083,7 +3178,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
               {/* The worker's saved pages were rendered signed in; drop them on the way
                   out (see public/sw.js). Fire-and-forget, so it never delays the POST. */}
               <form action="/api/auth/logout" method="POST" style={{ flexShrink: 0 }}
-                    onSubmit={() => navigator.serviceWorker?.controller?.postMessage({ type: 'clear-shell' })}>
+                    onSubmit={handleLogoutSubmit}>
                 <button type="submit" title="Sign out"
                         style={{ background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: 'rgba(147,197,253,.4)', display: 'flex', alignItems: 'center', borderRadius: 6, transition: 'color .13s' }}
                         onMouseEnter={e => e.currentTarget.style.color = '#fca5a5'}
@@ -3491,7 +3586,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
                     <RefreshCw size={13} style={{ animation: syncingCloud ? 'gc-spin 1s linear infinite' : 'none' }} />
                   </button>
                   <form action="/api/auth/logout" method="POST"
-                        onSubmit={() => navigator.serviceWorker?.controller?.postMessage({ type: 'clear-shell' })}>
+                        onSubmit={handleLogoutSubmit}>
                     <button type="submit" title="Sign out"
                             style={{ background: 'rgba(147,197,253,.12)', border: '1px solid rgba(147,197,253,.2)', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', color: 'rgba(147,197,253,.7)', fontSize: '0.72rem', fontWeight: 600, fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 5 }}>
                       <LogOut size={12} /> Sign out
@@ -3912,6 +4007,16 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
         syncStalled={syncStalled}
         onRetrySync={() => { mergeAttempts.current = 0; runInitialMergeRef.current?.() }}
       />
+
+      {/* ── Signed-out prompt (expired session only; never demo or deliberate sign-out) ── */}
+      {showSignedOut && !demo && (
+        <SignedOutDialog
+          onDismiss={() => {
+            authSessionRef.current?.dismiss()
+            setShowSignedOut(false)
+          }}
+        />
+      )}
 
       {/* ── Onboarding wizard (first-run only) ── */}
       {showOnboarding && (
