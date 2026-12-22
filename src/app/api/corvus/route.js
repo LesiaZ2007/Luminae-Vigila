@@ -188,7 +188,7 @@ function buildTools(todoCategories = []) {
   ]
 }
 
-// Convert our internal (Anthropic-style) messages → OpenAI/Groq format
+// Convert our internal messages → OpenAI/Groq format
 function toGroqMessages(messages) {
   const result = []
   for (const msg of messages) {
@@ -221,7 +221,7 @@ function toGroqMessages(messages) {
   return result
 }
 
-// Convert Groq response message → our internal (Anthropic-style) content array
+// Convert Groq response message → our internal content array
 /** The tools whose `category` means a *task* category. See fromGroqMessage. */
 const TASK_TOOLS = new Set(['preview_task', 'edit_task'])
 
