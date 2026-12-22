@@ -7,7 +7,8 @@
  *         custom lists, and notes.
  * NOT synced: Google Calendar events (live), Canvas assignments (live).
  *
- * Returns empty defaults when not signed in so the app degrades gracefully.
+ * Returns 401 when not signed in, matching POST /api/sync, so an open client
+ * can tell an expired session apart from an empty cloud account.
  *
  * The study_sessions table is created lazily on first write (CREATE TABLE IF
  * NOT EXISTS) so existing deployed DBs that haven't run the new schema.sql
@@ -168,7 +169,7 @@ function ensureSyncTables() {
 export async function GET() {
   const session = await getSession()
   if (!session) {
-    return Response.json({ events: [], todos: [], todoCategories: [], classSchedule: [], eventPrefs: {}, studySessions: [], customLists: [], notes: [], eventCategories: [] })
+    return Response.json({ error: 'Not signed in' }, { status: 401 })
   }
 
   const { userId } = session
