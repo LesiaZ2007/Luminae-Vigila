@@ -310,7 +310,7 @@ function PreviewPanel({ pending, events, eventCategories, todoCategories = [], o
             {formatTime(data.start) && <DetailRow label="Time" value={
               formatTime(data.start) + (data.end && data.end !== data.start ? ` → ${formatTime(data.end)}` : '')
             } />}
-            {cat && <DetailRow label="Category" value={cat.name || data.category} dot={cat.color} />}
+            {cat && <DetailRow label="Category" value={cat.label || cat.name || data.category} dot={cat.color} />}
           </>)}
           {data.repeatType && (
             <div>
@@ -335,7 +335,7 @@ function PreviewPanel({ pending, events, eventCategories, todoCategories = [], o
           {data.notes && (
             <div>
               <div style={{ fontSize: '0.67rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-3)', marginBottom: 3 }}>Notes</div>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-2)', lineHeight: 1.5, fontStyle: 'italic' }}>{data.notes}</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-2)', lineHeight: 1.5 }}>{data.notes}</div>
             </div>
           )}
         </div>
@@ -408,7 +408,13 @@ function InlinePreviewCard({ item, eventCategories, todoCategories = [], events,
             </span>
           )}
         </>) : (<>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-2)' }}>{formatDate(d.start)}{formatTime(d.start) ? ` · ${formatTime(d.start)}` : ''}</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-2)' }}>{formatDate(d.start)}{formatTime(d.start) ? ` · ${formatTime(d.start)}` : ''}{formatTime(d.start) && d.end && d.end !== d.start ? ` → ${formatTime(d.end)}` : ''}</span>
+          {cat && (
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: accent, flexShrink: 0 }} />
+              {cat.label || cat.name || d.category}
+            </span>
+          )}
         </>)}
         {d.repeatType && (
           <span style={{ fontSize: '0.72rem', color: 'var(--blue)', display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -422,6 +428,7 @@ function InlinePreviewCard({ item, eventCategories, todoCategories = [], events,
             <Bell size={9} /> {previewReminderText(d, isTask)}
           </span>
         )}
+        {d.notes && <span style={{ fontSize: '0.74rem', color: 'var(--text-2)', lineHeight: 1.45, marginTop: 2 }}>{d.notes}</span>}
       </div>
       {isPending && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -486,7 +493,7 @@ function MentionCard({ item, type, eventCategories, onNavigate }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function Corvus({ events, canvasClassEvents = [], todos, canvasAssignments = [], todoCategories, eventCategories, onAddTodo, onSaveEvent, onUpdateTodo, onNavigateToItem, compact = false, onExpand, onClose, nudgeCluster = null, onNudgeDismiss }) {
+export default function Corvus({ events, canvasClassEvents = [], todos, canvasAssignments = [], todoCategories, eventCategories, onAddTodo, onSaveEvent, onUpdateTodo, onNavigateToItem, compact = false, isMobile = false, inlinePreview = false, onExpand, onClose, nudgeCluster = null, onNudgeDismiss }) {
 
   // ── Lazy-init state from localStorage so history survives tab switches ──
   const [history, setHistory] = useState(() => {
@@ -855,7 +862,10 @@ export default function Corvus({ events, canvasClassEvents = [], todos, canvasAs
   }
 
   // ── Render ──────────────────────────────────────────────────────────────
-  const showSidePanel   = !compact && !!pending && !autoAdd
+  // The side panel is 320px wide, which on a phone is the whole chat. Below the width
+  // where both fit, the preview goes in the conversation, as it does in the small window.
+  const inline          = compact || inlinePreview
+  const showSidePanel   = !inline && !!pending && !autoAdd
   const showNudgeBanner = !!nudgeCluster && !nudgeDismissed
 
   return (
@@ -865,10 +875,10 @@ export default function Corvus({ events, canvasClassEvents = [], todos, canvasAs
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
 
         {/* Header */}
-        <div style={{ padding: compact ? '10px 14px' : '13px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+        <div style={{ padding: compact ? '10px 14px' : isMobile ? '14px 16px 10px' : '18px 20px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CrowIcon size={compact ? 14 : 16} color="var(--blue)" />
-            <span style={{ fontWeight: 700, fontSize: compact ? '0.82rem' : '0.9rem', color: 'var(--text)' }}>Corvus</span>
+            <CrowIcon size={compact ? 14 : 17} color="var(--blue)" />
+            <span style={{ fontWeight: compact ? 700 : 800, fontSize: compact ? '0.82rem' : '1rem', color: 'var(--text)' }}>Corvus</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {/* Clear conversation button */}
@@ -970,7 +980,7 @@ export default function Corvus({ events, canvasClassEvents = [], todos, canvasAs
               </div>
             )
             if (item.type === 'preview_task' || item.type === 'preview_event') {
-              if (compact) {
+              if (inline) {
                 return (
                   <div key={i} style={{ display: 'flex', justifyContent: 'flex-start' }}>
                     <InlinePreviewCard
@@ -1022,7 +1032,7 @@ export default function Corvus({ events, canvasClassEvents = [], todos, canvasAs
             <textarea
               value={input} onChange={e => setInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
-              placeholder={pending ? 'Waiting for confirmation…' : rateLimitCountdown > 0 ? `Rate limited — retry in ${rateLimitCountdown}s…` : 'Ask me to add or edit anything…'}
+              placeholder={pending ? 'Waiting for confirmation…' : rateLimitCountdown > 0 ? `Rate limited — retry in ${rateLimitCountdown}s…` : isMobile ? 'Ask or add anything…' : 'Ask me to add or edit anything…'}
               disabled={!!pending || loading || rateLimitCountdown > 0} rows={1}
               style={{
                 flex: 1, resize: 'none', background: 'var(--input-bg)', border: '1.5px solid var(--border)',

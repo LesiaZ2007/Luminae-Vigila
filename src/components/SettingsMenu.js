@@ -18,20 +18,38 @@ import { ACCENT_OPTIONS, getSavedAccent, saveAccent } from '@/lib/accent'
 import NotificationCheck from './NotificationCheck'
 
 
+const MENU_MIN_WIDTH = 210
+
 export default function SettingsMenu({ theme, onSetTheme, onShowTour, signedIn = false, /** 'sidebar' (dark bg) | 'light' */ variant = 'sidebar' }) {
   const [open,   setOpen]   = useState(false)
   // Read straight away: this menu only mounts on the client, after the planner's
   // `mounted` gate, so there is no server render for the value to disagree with.
   const [accent, setAccent] = useState(getSavedAccent)
   const ref = useRef(null)
+  const [pos, setPos] = useState(null)
   const isDark = variant === 'sidebar'
 
   useEffect(() => {
     if (!open) return
     function onDown(e) { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onResize = () => setOpen(false) // it was placed for the old window size
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('resize', onResize)
+    }
   }, [open])
+
+  /* The tablet sidebar is narrower than this menu and clips whatever leaves it, so there
+     the menu is placed against the window instead of against the button. */
+  function toggle() {
+    const r = ref.current?.getBoundingClientRect()
+    setPos(r && r.width > 0 && r.width < MENU_MIN_WIDTH
+      ? { position: 'fixed', left: r.left, right: 'auto', bottom: window.innerHeight - r.top + 6, width: MENU_MIN_WIDTH, maxHeight: r.top - 14 }
+      : null)
+    setOpen(v => !v)
+  }
 
   function pickAccent(id) {
     saveAccent(id)
@@ -44,7 +62,7 @@ export default function SettingsMenu({ theme, onSetTheme, onShowTour, signedIn =
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <button
-        onClick={() => setOpen(v => !v)}
+        onClick={toggle}
         title="Settings"
         style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%',
@@ -62,12 +80,12 @@ export default function SettingsMenu({ theme, onSetTheme, onShowTour, signedIn =
 
       {open && (
         <div style={{
-          position: 'absolute', bottom: 'calc(100% + 6px)', left: 0, right: 0,
+          position: 'absolute', bottom: 'calc(100% + 6px)', left: 0, right: 0, overflowY: 'auto',
           background: 'var(--surface)', border: '1px solid var(--border)',
           borderRadius: 14, boxShadow: 'var(--shadow-modal)',
           padding: '12px 13px 13px',
           animation: 'modal-in .16s cubic-bezier(.22,1,.36,1)',
-          zIndex: 400, minWidth: 210,
+          zIndex: 400, minWidth: MENU_MIN_WIDTH, ...pos,
           display: 'flex', flexDirection: 'column', gap: 13,
         }}>
           {/* Appearance — light / system / dark segmented control */}

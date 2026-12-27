@@ -26,7 +26,7 @@
  * Re-syncing on every keystroke would fight the cursor.
  */
 
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -55,6 +55,8 @@ export const HIGHLIGHT_COLORS = [
   { name: 'Orange', value: '#fed7aa' },
   { name: 'Purple', value: '#ddd6fe' },
 ]
+
+const HIGHLIGHT_POP_WIDTH = 206
 
 // Note card accents — same palette as custom lists so the two features rhyme.
 export const NOTE_COLORS = [
@@ -107,6 +109,7 @@ export default function NoteEditor({
   // portal anchored to the button's viewport rect, the same way DatePicker does.
   const [highlightAnchor, setHighlightAnchor] = useState(null) // { top, left } | null
   const highlightBtnRef = useRef(null)
+  const metaRowRef      = useRef(null)
   const [showReminder,   setShowReminder]   = useState(false)
   const [showLink,       setShowLink]       = useState(false)
   const [tagDraft,       setTagDraft]       = useState('')
@@ -314,7 +317,7 @@ export default function NoteEditor({
                 onClick={() => {
                   if (highlightAnchor) { setHighlightAnchor(null); return }
                   const r = highlightBtnRef.current?.getBoundingClientRect()
-                  if (r) setHighlightAnchor({ top: r.bottom + 6, left: r.left })
+                  if (r) setHighlightAnchor({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - HIGHLIGHT_POP_WIDTH - 8)) })
                 }}>
             <Highlighter size={15} style={activeHighlight ? { color: activeHighlight } : undefined} />
           </TBtn>
@@ -474,13 +477,14 @@ export default function NoteEditor({
         )}
 
         {/* Color swatches + actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 4 }}>
+        {/* The popovers below hang off this row, not off their own buttons — see RowPopover. */}
+        <div ref={metaRowRef} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="lv-note-dots">
             {NOTE_COLORS.map(c => (
               <button key={c} type="button" title="Note color"
                       onClick={() => onChange({ color: c })}
                       style={{
-                        width: 15, height: 15, borderRadius: '50%', background: c, padding: 0,
+                        borderRadius: '50%', background: c, padding: 0,
                         border: note.color === c ? '2px solid var(--text)' : '1px solid var(--border)',
                         cursor: 'pointer', flexShrink: 0,
                       }} />
@@ -491,7 +495,7 @@ export default function NoteEditor({
 
           {/* Link to a course / event / task */}
           {linkOptions.length > 0 && (
-            <div style={{ position: 'relative' }}>
+            <div>
               <button type="button" onClick={() => setShowLink(v => !v)}
                       title={note.linkedTo ? `Linked to ${note.linkedTo.label}` : 'Link to a course, event, or task'}
                       style={metaBtn(!!note.linkedTo)}>
@@ -499,13 +503,7 @@ export default function NoteEditor({
                 {note.linkedTo && <span style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note.linkedTo.label}</span>}
               </button>
               {showLink && (
-                <>
-                  <div onClick={() => setShowLink(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-                  <div style={{
-                    position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 240, maxHeight: 260,
-                    overflowY: 'auto', borderRadius: 10, background: 'var(--surface)',
-                    border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)', padding: 5,
-                  }}>
+                <RowPopover rowRef={metaRowRef} onClose={() => setShowLink(false)} width={240} maxHeight={260} padding={5}>
                     {note.linkedTo && (
                       <button type="button" onClick={() => { onChange({ linkedTo: null }); setShowLink(false) }}
                               style={linkRow(false)}>
@@ -521,28 +519,21 @@ export default function NoteEditor({
                         {note.linkedTo?.id === o.id && <Check size={12} style={{ marginLeft: 'auto', flexShrink: 0 }} />}
                       </button>
                     ))}
-                  </div>
-                </>
+                </RowPopover>
               )}
             </div>
           )}
 
           {/* Turn into a task or event */}
           {onConvert && (
-            <div style={{ position: 'relative' }}>
+            <div>
               <button type="button" onClick={() => setShowConvert(v => !v)}
                       title="Turn this note (or the selected text) into a task or event"
                       style={metaBtn(false)}>
                 <ArrowUpRight size={12} /> Turn into
               </button>
               {showConvert && (
-                <>
-                  <div onClick={() => setShowConvert(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-                  <div className="lv-pop-in" style={{
-                    position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 200,
-                    borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)',
-                    boxShadow: 'var(--shadow-md)', padding: 5,
-                  }}>
+                <RowPopover rowRef={metaRowRef} onClose={() => setShowConvert(false)} width={200} padding={5}>
                     <button type="button" style={linkRow(false)}
                             onClick={() => { setShowConvert(false); onConvert('task', convertPayload(editor, note)) }}>
                       <ListPlus size={13} /> Task
@@ -554,14 +545,13 @@ export default function NoteEditor({
                     <p style={{ fontSize: '0.64rem', color: 'var(--text-3)', margin: '4px 6px 2px', lineHeight: 1.4 }}>
                       Select text first to use just that line as the title.
                     </p>
-                  </div>
-                </>
+                </RowPopover>
               )}
             </div>
           )}
 
           {/* Reminder */}
-          <div style={{ position: 'relative' }}>
+          <div>
             <button type="button" onClick={() => setShowReminder(v => !v)}
                     title={note.reminder ? `Reminder: ${note.reminder.label}` : 'Set a reminder'}
                     style={metaBtn(!!note.reminder)}>
@@ -570,6 +560,7 @@ export default function NoteEditor({
             </button>
             {showReminder && (
               <ReminderPopover
+                rowRef={metaRowRef}
                 reminder={note.reminder}
                 onClose={() => setShowReminder(false)}
                 onSet={r => { onChange({ reminder: r }); setShowReminder(false) }}
@@ -586,10 +577,44 @@ export default function NoteEditor({
   )
 }
 
+// ── Popover above the note's bottom row ─────────────────────────────────────
+/**
+ * Sits above the right end of the row rather than on the button that opened it: on a
+ * phone the row wraps, the button can land at the left edge, and a popover pinned to it
+ * ran off the screen. Portaled out because the floating buttons share that corner and
+ * would otherwise be drawn over it.
+ */
+function RowPopover({ rowRef, onClose, width, maxHeight = Infinity, padding, children }) {
+  const [at, setAt] = useState(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = rowRef.current?.getBoundingClientRect()
+      if (r) setAt({ right: Math.max(8, window.innerWidth - r.right), bottom: window.innerHeight - r.top + 6, room: r.top - 14 })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [rowRef])
+  if (!at) return null
+  return createPortal(
+    <>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 600 }} />
+      <div className="lv-pop-in" style={{
+        position: 'fixed', right: at.right, bottom: at.bottom, zIndex: 601, width, boxSizing: 'border-box',
+        maxHeight: Math.min(maxHeight, at.room), overflowY: 'auto', padding,
+        borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)',
+      }}>
+        {children}
+      </div>
+    </>,
+    document.body,
+  )
+}
+
 // ── Reminder popover ────────────────────────────────────────────────────────
 // Notes have no due date, so reminders are always an absolute date + time.
 // That maps to the `{ at }` branch of reminderFireTime() in the push cron.
-function ReminderPopover({ reminder, onClose, onSet }) {
+function ReminderPopover({ rowRef, reminder, onClose, onSet }) {
   const existing = reminder?.at ? new Date(reminder.at) : null
   const [date, setDate] = useState(existing ? toLocalDate(existing) : '')
   const [time, setTime] = useState(existing ? toLocalTime(existing) : '09:00')
@@ -605,13 +630,7 @@ function ReminderPopover({ reminder, onClose, onSet }) {
   }
 
   return (
-    <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-      <div style={{
-        position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 240,
-        borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)',
-        boxShadow: 'var(--shadow-md)', padding: 12,
-      }}>
+    <RowPopover rowRef={rowRef} onClose={onClose} width={240} padding={12}>
         <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 8 }}>
           Remind me
         </div>
@@ -629,8 +648,7 @@ function ReminderPopover({ reminder, onClose, onSet }) {
             Set
           </button>
         </div>
-      </div>
-    </>
+    </RowPopover>
   )
 }
 

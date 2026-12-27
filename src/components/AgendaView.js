@@ -329,7 +329,7 @@ export default function AgendaView({
   }
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '12px 8px 80px' : '16px 20px 32px', display: 'flex', flexDirection: 'column', gap: 0 }}>
+    <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '12px 16px var(--scroll-end, 24px)' : '16px 20px var(--scroll-end, 32px)', display: 'flex', flexDirection: 'column', gap: 0 }}>
       {grouped.map(([dateStr, dayItems]) => {
         const isOverdue = dateStr === OVERDUE_KEY
         return (

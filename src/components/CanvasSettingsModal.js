@@ -212,7 +212,7 @@ export default function CanvasSettingsModal({ onClose, onSync, onColorsChange, o
   return (
     <>
     <Dialog label="Canvas LMS" closing={closing} onClose={handleClose}
-            className="w-full overflow-hidden" panelStyle={{ maxWidth: 480, maxHeight: '85vh', overflowY: 'auto' }}>
+            className="w-full overflow-hidden" panelStyle={{ maxWidth: 480, maxHeight: 'calc(100dvh - 32px)', display: 'flex', flexDirection: 'column' }}>
         {/* Header */}
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -444,14 +444,14 @@ function IcsFeedSection({ icsUrl, icsInput, setIcsInput, icsSaving, icsError, ic
               <div style={{ fontSize: '0.64rem', color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{icsUrl}</div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <input
               type="url"
               value={icsInput}
               onChange={e => setIcsInput(e.target.value)}
               placeholder="Paste a new URL to replace"
               className="field"
-              style={{ flex: 1, fontSize: '0.75rem' }}
+              style={{ flex: '1 1 200px', width: 'auto', minWidth: 0, fontSize: '0.75rem' }}
             />
             <button
               type="button"

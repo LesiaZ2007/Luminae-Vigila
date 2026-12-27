@@ -39,7 +39,9 @@ export default function useAnchoredPosition(open, triggerRef, popupRef, options 
 
     const rect = trigger.getBoundingClientRect()
     const vw   = window.innerWidth
-    const vh   = window.innerHeight
+    // What is left above an on-screen keyboard, which covers the window without resizing it.
+    const view = window.visualViewport
+    const vh   = view ? Math.min(window.innerHeight, view.offsetTop + view.height) : window.innerHeight
 
     const width = Math.max(minWidth, matchTriggerWidth ? rect.width : 0) ||
                   popupRef.current?.offsetWidth || minWidth
@@ -48,7 +50,14 @@ export default function useAnchoredPosition(open, triggerRef, popupRef, options 
     // DOM yet, in which case minWidth-ish defaults apply and the layout effect runs
     // again once it is — which is why this is useLayoutEffect and not useEffect:
     // the corrected position is committed before the browser paints.
-    const popH = popupRef.current?.offsetHeight ?? 0
+    // The height it *wants*, too: once capped below, offsetHeight reports the cap, the
+    // cap then looks unnecessary, and the popover flips between the two sizes forever.
+    // A popover whose *body* scrolls marks it, since the overflow is hidden in there.
+    const pop   = popupRef.current
+    const inner = pop?.querySelector('[data-popover-scroll]')
+    const popH  = pop
+      ? pop.scrollHeight + pop.offsetHeight - pop.clientHeight + (inner ? inner.scrollHeight - inner.clientHeight : 0)
+      : 0
 
     const spaceBelow = vh - rect.bottom - GAP - MARGIN
     const spaceAbove = rect.top - GAP - MARGIN

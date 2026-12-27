@@ -474,7 +474,7 @@ export default function TimePicker({ value, onChange }) {
             style={{
               flex: 1, padding: '9px 14px', background: 'transparent', border: 'none',
               color: 'var(--text)', fontFamily: 'inherit', fontSize: '0.875rem', fontWeight: 600,
-              cursor: 'text', textAlign: 'left',
+              cursor: 'pointer', textAlign: 'left',
             }}
           >
             {displayText()}

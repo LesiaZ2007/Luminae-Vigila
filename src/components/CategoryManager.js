@@ -104,12 +104,12 @@ export default function CategoryManager({
               const used = inUseCount?.(cat.id) ?? 0
               return (
                 <div key={cat.id} style={{ background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', width: 120, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <div className="lv-cat-dots">
                       {PRESETS.map(c => (
                         <button key={c} type="button" onClick={() => updateColor(cat.id, c)}
                                 title={c} aria-label={`Set ${cat.label} to ${c}`}
-                                style={{ width: 16, height: 16, borderRadius: '50%', background: c, border: cat.color === c ? '2.5px solid var(--text)' : '2px solid transparent', cursor: 'pointer', transition: 'transform .1s', padding: 0 }}
+                                style={{ borderRadius: '50%', background: c, border: cat.color === c ? '2.5px solid var(--text)' : '2px solid transparent', cursor: 'pointer', transition: 'transform .1s', padding: 0 }}
                                 onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.2)'}
                                 onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
                         />

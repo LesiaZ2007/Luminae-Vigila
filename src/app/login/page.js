@@ -56,11 +56,11 @@ function LoginContent() {
 
   return (
     <div style={{
-      minHeight: '100vh',
+      // The page itself never scrolls (see globals.css), so this has to: on a phone held
+      // sideways the card is taller than the screen.
+      height: '100dvh', overflowY: 'auto',
       background: 'var(--sidebar, #1e2d4a)',
       display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
       padding: '24px 16px',
       fontFamily: 'var(--font-sans, system-ui, sans-serif)',
     }}>
@@ -71,10 +71,12 @@ function LoginContent() {
       <div style={{
         width: '100%',
         maxWidth: 400,
+        // Centers when there is room and, unlike align-items, never cuts off the top.
+        margin: 'auto',
         background: 'rgba(255,255,255,.04)',
         border: '1px solid rgba(255,255,255,.10)',
         borderRadius: 20,
-        padding: '44px 36px',
+        padding: 'clamp(28px, 8vw, 44px) clamp(20px, 7vw, 36px)',
         backdropFilter: 'blur(12px)',
         boxShadow: '0 8px 48px rgba(0,0,0,.35)',
         textAlign: 'center',

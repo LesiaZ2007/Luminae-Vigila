@@ -47,7 +47,7 @@ export default function ShortcutsHelp({ onClose }) {
         </div>
 
         {/* Body */}
-        <div style={{ padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ padding: '16px 24px 24px', display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 'calc(100dvh - 110px)', overflowY: 'auto' }}>
           <p style={{ fontSize: '0.76rem', color: 'var(--text-3)', marginBottom: 8 }}>
             Shortcuts are disabled while typing in text fields.
           </p>

@@ -56,8 +56,8 @@ const CHIPS_PER_CELL = 3
 
 const KIND_ICON = { exam: GraduationCap, assignment: BookOpen, task: CircleCheck }
 
-function monthLabel(year, month) {
-  return new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+function monthLabel(year, month, style = 'long') {
+  return new Date(year, month, 1).toLocaleDateString('en-US', { month: style, year: 'numeric' })
 }
 
 function longDay(dateStr) {
@@ -239,7 +239,7 @@ function DayPanel({ date, anchor, items, todayStr, onClickItem, onToggleItem, on
         /* The hook caps this when the day cannot have its full height on the better
            side; a long Thursday then scrolls inside the panel rather than running off
            the screen. */
-        maxHeight: pos.maxHeight ?? '60vh',
+        maxHeight: pos.maxHeight ?? '60dvh',
         background: 'var(--surface)', border: '1px solid var(--border)',
         borderRadius: 14, boxShadow: 'var(--shadow-modal)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
@@ -272,7 +272,7 @@ function DayPanel({ date, anchor, items, todayStr, onClickItem, onToggleItem, on
       {/* No empty-state line: the header already says "nothing due", and saying it
           twice in a panel this small reads as a bug. An empty day is just a header. */}
       {items.length > 0 && (
-        <div style={{ overflowY: 'auto', padding: '8px 8px 10px' }}>
+        <div data-popover-scroll style={{ overflowY: 'auto', padding: '8px 8px 10px' }}>
           {items.map(i => (
             <DayRow key={i.id} item={i} overdue={isOverdue(i, todayStr)}
                     onClick={onClickItem} onToggle={onToggleItem} />
@@ -491,18 +491,18 @@ export default function ClassCalendar({
       {/* ── Month nav ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <button
-          onClick={() => step(-1)} aria-label="Previous month"
+          onClick={() => step(-1)} aria-label="Previous month" className="lv-tap"
           style={navBtn}
           onMouseEnter={e => e.currentTarget.style.color = 'var(--text)'}
           onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
         >
           <ChevronLeft size={15} />
         </button>
-        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.01em', minWidth: isMobile ? 0 : 150 }}>
-          {monthLabel(cursor.year, cursor.month)}
+        <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text)', letterSpacing: '-0.01em', whiteSpace: 'nowrap', minWidth: isMobile ? 0 : 150 }}>
+          {monthLabel(cursor.year, cursor.month, isMobile ? 'short' : 'long')}
         </span>
         <button
-          onClick={() => step(1)} aria-label="Next month"
+          onClick={() => step(1)} aria-label="Next month" className="lv-tap"
           style={navBtn}
           onMouseEnter={e => e.currentTarget.style.color = 'var(--text)'}
           onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
@@ -582,10 +582,10 @@ export default function ClassCalendar({
               }}
             >
               {/* Date number */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1 : 3, flexShrink: 0 }}>
                 <span style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  width: 18, height: 18, borderRadius: '50%',
+                  width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
                   fontSize: '0.68rem', fontWeight: isToday ? 800 : 600,
                   background: isToday ? 'var(--blue)' : 'transparent',
                   color: isToday ? '#fff' : 'var(--text-2)',
@@ -603,9 +603,10 @@ export default function ClassCalendar({
                     settled rather than as a score. */}
                 {progress && (
                   <span
+                    className="lv-day-count"
                     title={`${progress.done} of ${progress.total} done`}
                     style={{
-                      marginLeft: 'auto', flexShrink: 0,
+                      marginLeft: 'auto', flexShrink: 0, letterSpacing: isMobile ? '-0.04em' : undefined,
                       /* Sized down a touch on a phone, where the cell is 62px tall and
                          the counter shares the row with the date. */
                       fontSize: isMobile ? '0.58rem' : '0.62rem',

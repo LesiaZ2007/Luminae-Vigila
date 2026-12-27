@@ -27,6 +27,19 @@ function useWindowWidth() {
   return useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1280)
 }
 
+/**
+ * A phone, whichever way up. Width alone is not enough: on its side a phone is wider
+ * than the 640px cut-off but only ~390px tall, and the tablet layout it used to get
+ * left room for nothing but the calendar's header row. The *screen's* short side is
+ * what is measured, not the window's height, because an on-screen keyboard shrinks the
+ * window and must not swap the layout out from under whoever is typing.
+ */
+const isPhoneScreen = () => Math.min(window.screen?.width || 9999, window.screen?.height || 9999) < 500
+function useIsPhone(windowWidth) {
+  const phoneScreen = useSyncExternalStore(subscribeResize, isPhoneScreen, () => false)
+  return windowWidth < 640 || phoneScreen
+}
+
 /** Nothing to subscribe to — see `mounted` in the planner. */
 const subscribeNothing = () => () => {}
 
@@ -54,7 +67,7 @@ import {
 import { setEventPref, mergeEventPrefs, mergeEventPrefsCloudWins, stampAllPrefs } from '@/lib/eventPrefs'
 import { buildSyncDelta, fingerprint } from '@/lib/syncDelta'
 import { applyExceptions, cancelInstance, restoreInstance, addInstance, removeInstance, setExamInstance, clearExamInstance, EXAM_COLOR } from '@/lib/classInstances'
-import { mergeCategories, classCategories } from '@/lib/classCategories'
+import { mergeCategories, classCategories, findCategoryForClasses, isClassCategoryId } from '@/lib/classCategories'
 import { clearLinksTo }        from '@/lib/classLinks'
 import { classReminderCandidates } from '@/lib/classReminders'
 import { toYMDLocal } from '@/lib/calendarView'
@@ -477,8 +490,11 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
   const mergeAttempts   = useRef(0)
   const mergeRetryTimer = useRef(null)
   const windowWidth = useWindowWidth()
-  const isMobile  = windowWidth < 640
-  const isTablet  = windowWidth >= 640 && windowWidth < 1100
+  const isMobile  = useIsPhone(windowWidth)
+  const isTablet  = !isMobile && windowWidth < 1100
+  // Room for one pane beside the sidebar, not two: Notes and To-Do show their halves
+  // one at a time below this, as they do on a phone.
+  const isNarrow  = isMobile || windowWidth < 900
 
   // ── Global keyboard shortcuts ──────────────────────────────────────────────
   // anyModalOpen suppresses non-Escape shortcuts while a blocking overlay is visible.
@@ -555,10 +571,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
     return () => clearTimeout(id)
   }, [demo, showSignedOut, authResolved, currentUser])
 
-  // If the user was on the mobile-only 'settings' tab and the window grows past mobile breakpoint,
+  // If the user was on one of the mobile-only tabs (Settings, Search) and the window grows past mobile breakpoint,
   // redirect them to calendar so they don't land on a blank screen. Done during render rather
   // than in an effect, so the blank frame never paints.
-  if (!isMobile && activeNav === 'settings') setActiveNav('calendar')
+  if (!isMobile && (activeNav === 'settings' || activeNav === 'search')) setActiveNav('calendar')
 
   // Fetch current user for display / logout, and re-check on resume/reconnect so
   // an installed phone app left open catches an expired session. A 401 is an
@@ -2659,10 +2675,12 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
      render struck through and faded, so "done" is still obvious at a glance —
      see `done` in extendedProps, which WeeklyCalendar styles on. */
   const todoCalendarItems = useMemo(() => {
-    // Lookups by id, built once, rather than a linear search per task. First match
-    // wins, as `find` did.
+    // Lookups by id, built once, rather than a linear search per task. Classes count as
+    // categories here too, or a task filed under one is gray here and colored in To-Do.
     const colorByCategory = new Map()
-    for (const c of todoCategories) if (!colorByCategory.has(c.id)) colorByCategory.set(c.id, c.color)
+    for (const { category } of todos) {
+      if (!colorByCategory.has(category)) colorByCategory.set(category, findCategoryForClasses(todoCategoryOptions, category, canvasClasses)?.color)
+    }
     const eventById = new Map()
     for (const e of visibleEvents) if (!eventById.has(e.id)) eventById.set(e.id, e)
 
@@ -2685,7 +2703,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
       }
       return calItems
     })
-  }, [todos, todoCategories, visibleEvents])
+  }, [todos, todoCategoryOptions, canvasClasses, visibleEvents])
 
   /* The important flag is stamped on at the end rather than inside each of the
      source-specific memos above: it is keyed by event id in eventPrefs, applies
@@ -2819,10 +2837,16 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
       return (matchesText(title) || matchesText(course) || matchesText(status) || matchesText(a.htmlUrl)) && shouldIncludeStatus(a, 'canvas')
     }
 
+    // A task can be filed under a class, which is not in the stored list. A class that is
+    // gone has no name left to show, and its raw id is not one.
+    const categoryOf = todo => {
+      const cat = findCategoryForClasses(todoCategoryOptions, todo.category, canvasClasses)
+      return { label: cat?.label || (isClassCategoryId(todo.category) ? '' : todo.category) || '', color: cat?.color }
+    }
     const todoFilter = (t) => {
       const title = t.title || ''
       const notes = t.notes || ''
-      const category = todoCategories.find(c => c.id === t.category)?.label || t.category || ''
+      const category = categoryOf(t).label
       const linked = events.find(e => e.id === t.linkedEventId)?.title || ''
       return (matchesText(title) || matchesText(notes) || matchesText(category) || matchesText(linked)) && shouldIncludeStatus(t, 'todo')
     }
@@ -2864,8 +2888,8 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           subtitle: smartDueLabel(todo.dueDate),
           source: 'Task',
           item: todo,
-          tagLabel: todoCategories.find(c => c.id === todo.category)?.label || todo.category || 'Task',
-          tagColor: todoCategories.find(c => c.id === todo.category)?.color || '#10b981',
+          tagLabel: categoryOf(todo).label || 'Task',
+          tagColor: categoryOf(todo).color || '#10b981',
         }))
       }
       if (searchScope === 'all' || searchScope === 'canvas') {
@@ -2943,8 +2967,8 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
         subtitle: smartDueLabel(todo.dueDate),
         source: 'Task',
         item: todo,
-        tagLabel: todoCategories.find(c => c.id === todo.category)?.label || todo.category || 'Task',
-        tagColor: todoCategories.find(c => c.id === todo.category)?.color || '#10b981',
+        tagLabel: categoryOf(todo).label || 'Task',
+        tagColor: categoryOf(todo).color || '#10b981',
       }))
     }
     if (searchScope === 'all' || searchScope === 'notes') {
@@ -2956,7 +2980,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
       result.listItems = listItemResults(query).slice(0, 15)
     }
     return result
-  }, [searchQuery, searchScope, searchStatus, events, googleEvents, canvasAssignments, todos, todoCategories, eventCategories, eventPrefs, notes, customLists])
+  }, [searchQuery, searchScope, searchStatus, events, googleEvents, canvasAssignments, todos, todoCategoryOptions, canvasClasses, eventCategories, eventPrefs, notes, customLists])
 
   const openSearchResult = useCallback((result) => {
     closeSearchPopup()
@@ -3052,7 +3076,13 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
   ]
 
   return (
-    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100dvh', overflow: 'hidden', background: 'var(--bg)', color: 'var(--text)' }}>
+    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100dvh', overflow: 'hidden', background: 'var(--bg)', color: 'var(--text)',
+      // Room at the end of every scrolling panel. Off a phone the round buttons float
+      // over the bottom corner, so the last row has to be able to scroll clear of them.
+      '--scroll-end': isMobile ? '24px' : '92px',
+      // Those buttons sit above whatever is docked to the bottom of the current tab.
+      '--fab-bottom': activeNav === 'corvus' ? '92px' : activeNav === 'notes' && activeNoteId ? '148px' : '24px',
+    }}>
 
       {/* ── Sidebar (hidden on mobile — replaced by bottom tabs) ── */}
       {!isMobile && <aside style={{ width: isTablet ? 168 : 220, background: 'var(--sidebar)', display: 'flex', flexDirection: 'column', flexShrink: 0, boxShadow: 'var(--shadow-lg)', position: 'relative', overflow: 'hidden', transition: 'width 0.25s cubic-bezier(0.16,1,0.3,1)' }}>
@@ -3070,8 +3100,12 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           </div>
         </div>
 
+        {/* Everything above the account and New buttons scrolls together when the window
+            is too short for it. The whole column used to be clipped instead, which on a
+            720px-tall laptop put New and Settings out of reach. */}
+        <div className="lv-sidebar-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
         {/* Nav */}
-        <nav style={{ padding: '0 10px', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <nav style={{ padding: '0 10px 10px', flex: '1 0 auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
           {NAV_ITEMS.filter(item => item.id !== 'search').map(item => {
             const isActive = activeNav === item.id
             return (
@@ -3157,9 +3191,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           onAddClass={() => { setEditingClass(null); setShowClassModal(true) }}
           onEditClass={cls => { setEditingClass(cls); setShowClassModal(true) }}
         />
+        </div>
 
         {/* Bottom actions */}
-        <div style={{ padding: 12, borderTop: '1px solid rgba(255,255,255,.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ padding: 12, flexShrink: 0, position: 'relative', borderTop: '1px solid rgba(255,255,255,.08)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {/* Sign-in / user display (or local demo pill) */}
           {demo ? (
             <DemoStatusCard onResetDemo={onResetDemo} />
@@ -3253,7 +3288,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
                 <button
                   onClick={() => setShowGoogleSettings(true)}
                   title="Google Calendar settings"
-                  style={{ position: 'absolute', bottom: hiddenEventCount > 0 ? 58 : 18, left: 18, zIndex: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, boxShadow: 'var(--shadow)', color: 'var(--text-2)', fontSize: '0.72rem', fontWeight: 600, transition: 'bottom .2s' }}>
+                  style={{ position: 'absolute', bottom: hiddenEventCount > 0 ? 58 : 18, left: 18, zIndex: 10, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', minHeight: 36, minWidth: 36, justifyContent: 'center', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, boxShadow: 'var(--shadow)', color: 'var(--text-2)', fontSize: '0.72rem', fontWeight: 600, transition: 'bottom .2s' }}>
                   <GoogleLogo size={14} />
                   {googleEvents.length > 0 && <span>{googleEvents.length}</span>}
                 </button>
@@ -3328,7 +3363,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
             {!isMobile && (
               <aside style={{
                 width: isTablet ? '100%' : todoPanelWidth,
-                height: isTablet ? 240 : 'auto',
+                height: isTablet ? 'max(240px, 36dvh)' : 'auto',
                 borderLeft: isTablet ? 'none' : '1px solid var(--border)',
                 borderTop: isTablet ? '1px solid var(--border)' : 'none',
                 background: 'var(--surface)', overflowY: isTablet ? 'auto' : 'hidden', flexShrink: 0,
@@ -3351,7 +3386,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
                                onEditClick={todo => { setEditingTodo(todo); setShowTodoModal(true) }}
                                onCategoriesChange={setTodoCategories} onToggleSubtask={toggleSubtask}
                                onAddSubtask={addSubtaskToTodo} onClearCompleted={clearCompletedTodos}
-                               onReorder={reorderTodos} isMobile={isMobile}
+                               onReorder={reorderTodos} isMobile={isMobile} stacked={isTablet}
                                canvasAssignments={canvasAssignments} canvasClasses={canvasClasses}
                                onToggleCanvas={toggleCanvasAssignment}
                                onEditCanvas={a => { setEditingCanvas(a); setCanvasTodoModal(true) }}
@@ -3382,7 +3417,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
                            onEditClick={todo => { setEditingTodo(todo); setShowTodoModal(true) }}
                            onCategoriesChange={setTodoCategories} onToggleSubtask={toggleSubtask}
                                onAddSubtask={addSubtaskToTodo} onClearCompleted={clearCompletedTodos}
-                           onReorder={reorderTodos} fullPage isMobile={isMobile}
+                           onReorder={reorderTodos} fullPage isMobile={isMobile} stacked={isNarrow}
                            canvasAssignments={canvasAssignments} canvasClasses={canvasClasses}
                            onToggleCanvas={toggleCanvasAssignment}
                            onEditCanvas={a => { setEditingCanvas(a); setCanvasTodoModal(true) }}
@@ -3407,6 +3442,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
                 onPurge={purgeNote}
                 linkOptions={noteLinkOptions}
                 isMobile={isMobile}
+                singlePane={isNarrow}
                 pushToast={pushToast}
                 signedIn={!!currentUser}
               />
@@ -3515,6 +3551,8 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
               onNavigateToItem={navigateToItem}
               nudgeCluster={nudgeCluster}
               onNudgeDismiss={dismissNudge}
+              isMobile={isMobile}
+              inlinePreview={isNarrow}
             />
             </ErrorBoundary>
           </main>
@@ -3523,11 +3561,14 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
         {/* ── Mobile Search tab ── Full-screen search instead of a popup */}
         {activeNav === 'search' && isMobile && (
           <main className="dot-grid" style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '16px 20px 14px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text)' }}>Search</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-3)', marginTop: 2 }}>Upcoming shown by default</div>
+            <div style={{ padding: '14px 16px 10px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Search size={17} style={{ color: 'var(--blue)' }} />
+                Search
+              </div>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-3)', marginTop: 2 }}>Upcoming shown by default</div>
             </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 32px' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px var(--scroll-end, 24px)' }}>
               <ErrorBoundary>
                 <SearchPanel
                   query={searchQuery}
@@ -3676,22 +3717,21 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           {NAV_ITEMS.map(item => {
             const isActive = activeNav === item.id
             return (
-              <button key={item.id} onClick={() => {
+              <button key={item.id} aria-label={item.label} aria-current={isActive ? 'page' : undefined} onClick={() => {
                 if (item.id === 'search' && activeNav !== 'search') {
                   setSearchQuery(''); setSearchScope('all'); setSearchStatus('upcoming')
                 }
                 setActiveNav(item.id)
               }}
                       style={{
-                        flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                        gap: 3, padding: '10px 4px', border: 'none', background: 'transparent',
+                        border: 'none', background: 'transparent',
                         color: isActive ? '#fff' : 'rgba(147,197,253,.5)',
-                        fontFamily: 'inherit', fontSize: '0.66rem', fontWeight: 700, cursor: 'pointer',
+                        fontFamily: 'inherit', fontWeight: 700, cursor: 'pointer',
                         borderTop: isActive ? '2px solid var(--blue)' : '2px solid transparent',
-                        transition: 'all .15s', minHeight: 52,
+                        transition: 'color .15s, border-color .15s',
                       }}>
                 {item.icon}
-                <span style={{ lineHeight: 1, marginTop: 1 }}>{item.shortLabel ?? item.label}</span>
+                <span>{item.shortLabel ?? item.label}</span>
               </button>
             )
           })}
@@ -3893,10 +3933,10 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
       {showSearchPopup && !isMobile && (
         <Dialog label="Search everything" closing={searchClosing} onClose={closeSearchPopup}
                 panelStyle={{
-                  width: 'min(1040px,100%)', maxHeight: 'calc(100vh - 32px)', overflow: 'auto', borderRadius: 22,
-                  background: 'var(--bg)', boxShadow: '0 30px 80px rgba(0,0,0,.35)', border: '1px solid rgba(255,255,255,.08)',
+                  width: 'min(1040px,100%)', maxHeight: 'calc(100dvh - 32px)', overflow: 'auto', borderRadius: 22,
+                  background: 'var(--bg)', boxShadow: '0 30px 80px rgba(0,0,0,.35)', border: '1px solid var(--border)',
                 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '18px 20px', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
               <div>
                 <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text)' }}>Search everything</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-3)', marginTop: 3 }}>Upcoming shown by default · Ctrl+K to open · Esc to close</div>
@@ -3931,7 +3971,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           onClick={showSearchPopup ? closeSearchPopup : openSearchPopup}
           title="Search (Ctrl+K)"
           style={{
-            position: 'fixed', bottom: 24, right: 144,
+            position: 'fixed', bottom: 'var(--fab-bottom, 24px)', right: 144,
             width: 50, height: 50, borderRadius: '50%', border: '1px solid var(--border)',
             background: showSearchPopup ? 'var(--blue-bg)' : 'var(--surface)',
             color:      showSearchPopup ? 'var(--blue)'    : 'var(--text-2)',
@@ -3986,7 +4026,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
           onClick={() => setFocusOpen(v => !v)}
           title="Focus timer"
           style={{
-            position: 'fixed', bottom: 24, right: 206,
+            position: 'fixed', bottom: 'var(--fab-bottom, 24px)', right: 206,
             width: 50, height: 50, borderRadius: '50%', border: '1px solid var(--border)',
             background: focusOpen ? 'var(--blue-bg)' : 'var(--surface)',
             color:      focusOpen ? 'var(--blue)'    : 'var(--text-2)',
@@ -4033,7 +4073,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
         corvusFloat ? (
           <div style={{
             position: 'fixed', bottom: 24, right: 20,
-            width: 360, height: 500, zIndex: 200,
+            width: 360, height: 'min(500px, calc(100dvh - 48px))', zIndex: 200,
             borderRadius: 18, overflow: 'hidden',
             border: '1px solid var(--border)',
             boxShadow: '0 12px 48px rgba(0,0,0,0.35)',
@@ -4053,7 +4093,7 @@ export default function Planner({ demo = false, onResetDemo } = {}) {
             />
           </div>
         ) : (
-          <div style={{ position: 'fixed', bottom: 24, right: 20, zIndex: 200, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
+          <div style={{ position: 'fixed', bottom: 'var(--fab-bottom, 24px)', right: 20, zIndex: 200, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
             {/* Proactive nudge chip — only shown when cluster detected and not dismissed today */}
             {nudgeCluster && activeNav !== 'corvus' && (
               <div style={{

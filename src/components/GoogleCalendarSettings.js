@@ -271,7 +271,7 @@ export default function GoogleCalendarSettings({ onClose, onSync }) {
     <Dialog label="Google Calendar" closing={closing} onClose={handleClose}
             panelStyle={{
               borderRadius: 18, width: '100%', maxWidth: 460,
-              display: 'flex', flexDirection: 'column', maxHeight: '88vh',
+              display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 32px)',
             }}>
 
         {/* Header */}

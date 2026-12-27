@@ -194,6 +194,7 @@ function MetaChip({ icon: Icon, children, href, title }) {
 function IconButton({ icon: Icon, label, onClick, active, spinning, disabled }) {
   return (
     <button
+      className="lv-tap"
       onClick={onClick} title={label} aria-label={label} disabled={disabled}
       style={{
         background: active ? `${CANVAS_COLOR}18` : 'none',
@@ -1160,11 +1161,14 @@ export default function ClassesPanel({
         {/* ── Header ── */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
+          flexWrap: 'wrap', rowGap: 6,
           padding: isMobile ? '14px 16px 10px' : '18px 20px 12px',
           borderBottom: '1px solid var(--border)',
         }}>
           <GraduationCap size={17} style={{ color: 'var(--blue)', flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
+          {/* On a phone the title keeps a line's worth of room and the actions drop below it
+              rather than squeezing it to one word per line. */}
+          <div style={{ flex: isMobile ? '1 1 calc(100% - 33px)' : 1, minWidth: 0 }}>
             <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.015em' }}>
               My Classes
             </div>
@@ -1178,10 +1182,10 @@ export default function ClassesPanel({
             <button
               onClick={() => selectMode ? exitSelect() : setSelectMode(true)}
               style={{
-                background: selectMode ? 'rgba(147,197,253,.15)' : 'none',
-                border: selectMode ? '1px solid rgba(147,197,253,.35)' : '1px solid transparent',
-                cursor: 'pointer', padding: '4px 8px', borderRadius: 6,
-                color: selectMode ? '#93c5fd' : 'var(--text-3)',
+                background: selectMode ? 'var(--blue-bg)' : 'none',
+                border: selectMode ? '1px solid var(--blue)' : '1px solid transparent',
+                cursor: 'pointer', padding: isMobile ? '8px 10px' : '4px 8px', borderRadius: 6,
+                color: selectMode ? 'var(--blue-text)' : 'var(--text-3)',
                 fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit', flexShrink: 0,
               }}
             >
@@ -1194,12 +1198,13 @@ export default function ClassesPanel({
           {canvasConnected && onOpenCanvasSettings && (
             <IconButton icon={Settings2} label="Canvas settings" onClick={onOpenCanvasSettings} />
           )}
+          {isMobile && <div style={{ flex: 1 }} />}
           {entries.length + pastEntries.length > 0 && addButton}
         </div>
 
 
         {/* ── Body ── */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '8px 14px 28px' : '10px 20px 28px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '8px 16px var(--scroll-end, 24px)' : '10px 20px var(--scroll-end, 28px)' }}>
           {entries.length + pastEntries.length === 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 14, padding: 32, textAlign: 'center' }}>
               <GraduationCap size={38} style={{ color: 'var(--text-3)', opacity: 0.35 }} />

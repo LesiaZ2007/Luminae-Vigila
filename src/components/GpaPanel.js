@@ -196,7 +196,7 @@ function CourseGpaRow({ course, color, credits, onCreditsChange, canvasLive, ove
             </span>
           )}
           {canvasLive?.currentScore != null && !isManualOverride && (
-            <span style={{ color: 'var(--text-3)', marginLeft: 6, fontStyle: 'italic' }}>
+            <span style={{ color: 'var(--text-3)', marginLeft: 6 }}>
               · Canvas: {canvasLive.currentScore.toFixed(1)}%
               {canvasLive.currentGrade ? ` (${canvasLive.currentGrade})` : ''}
             </span>
@@ -228,7 +228,7 @@ function CourseGpaRow({ course, color, credits, onCreditsChange, canvasLive, ove
               value={credits}
               onChange={e => onCreditsChange(parseFloat(e.target.value) || 0)}
               style={{
-                width: 44, padding: '2px 5px', borderRadius: 5,
+                width: 58, padding: '2px 5px', borderRadius: 5,
                 border: '1px solid var(--border)', background: 'var(--surface2)',
                 color: 'var(--text)', fontFamily: 'inherit', fontSize: '0.72rem',
                 textAlign: 'center', outline: 'none',
@@ -246,7 +246,7 @@ function CourseGpaRow({ course, color, credits, onCreditsChange, canvasLive, ove
         />
         {/* Hint to override */}
         {canvasLive?.currentScore == null && !isManualOverride && (
-          <div style={{ fontSize: '0.62rem', color: 'var(--text-3)', marginTop: 2, fontStyle: 'italic' }}>
+          <div style={{ fontSize: '0.62rem', color: 'var(--text-3)', marginTop: 2 }}>
             Click the % above to set a manual grade override.
           </div>
         )}
