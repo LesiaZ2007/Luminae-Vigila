@@ -310,7 +310,7 @@ function PreviewPanel({ pending, events, eventCategories, todoCategories = [], o
             {formatTime(data.start) && <DetailRow label="Time" value={
               formatTime(data.start) + (data.end && data.end !== data.start ? ` → ${formatTime(data.end)}` : '')
             } />}
-            {cat && <DetailRow label="Category" value={cat.name || data.category} dot={cat.color} />}
+            {cat && <DetailRow label="Category" value={cat.label || cat.name || data.category} dot={cat.color} />}
           </>)}
           {data.repeatType && (
             <div>
@@ -408,7 +408,13 @@ function InlinePreviewCard({ item, eventCategories, todoCategories = [], events,
             </span>
           )}
         </>) : (<>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-2)' }}>{formatDate(d.start)}{formatTime(d.start) ? ` · ${formatTime(d.start)}` : ''}</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-2)' }}>{formatDate(d.start)}{formatTime(d.start) ? ` · ${formatTime(d.start)}` : ''}{formatTime(d.start) && d.end && d.end !== d.start ? ` → ${formatTime(d.end)}` : ''}</span>
+          {cat && (
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: accent, flexShrink: 0 }} />
+              {cat.label || cat.name || d.category}
+            </span>
+          )}
         </>)}
         {d.repeatType && (
           <span style={{ fontSize: '0.72rem', color: 'var(--blue)', display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -422,6 +428,7 @@ function InlinePreviewCard({ item, eventCategories, todoCategories = [], events,
             <Bell size={9} /> {previewReminderText(d, isTask)}
           </span>
         )}
+        {d.notes && <span style={{ fontSize: '0.74rem', color: 'var(--text-2)', lineHeight: 1.45, marginTop: 2 }}>{d.notes}</span>}
       </div>
       {isPending && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

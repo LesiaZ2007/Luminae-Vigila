@@ -516,7 +516,7 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
 
   /* ── Shared building blocks (closures over state) ── */
 
-  function Ring({ size }) {
+  function Ring({ size, light = size >= 220 }) {
     const big = size >= 220
     const stroke = big ? 12 : 9
     // Push the ring out toward the SVG edge so there is generous breathing room
@@ -530,22 +530,22 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
     // In light mode the soft glow washes out on white, so layer a stronger, tighter glow.
     const glow = !running
       ? 'none'
-      : (big || isDark)
+      : (light || isDark)
         ? `drop-shadow(0 0 10px ${accent}4d)`
         : `drop-shadow(0 0 7px ${accent}80) drop-shadow(0 0 14px ${accent}33)`
     return (
       <div ref={ringRef} style={{ position: 'relative', width: size, height: size }}>
         <svg width={size} height={size} style={{ transform: 'rotate(-90deg)', filter: glow, transition: 'filter .3s' }}>
-          <circle cx={cx} cy={cx} r={R} fill="none" stroke={big ? 'rgba(255,255,255,0.12)' : 'var(--surface2)'} strokeWidth={stroke} />
+          <circle cx={cx} cy={cx} r={R} fill="none" stroke={light ? 'rgba(255,255,255,0.12)' : 'var(--surface2)'} strokeWidth={stroke} />
           <circle cx={cx} cy={cx} r={R} fill="none" stroke={accent} strokeWidth={stroke} strokeLinecap="round"
             strokeDasharray={C} strokeDashoffset={C * (1 - fraction)}
             style={{ transition: 'stroke-dashoffset .35s linear, stroke .3s' }} />
         </svg>
         <div style={{ position: 'absolute', inset: innerPad, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ fontSize: big ? '3.1rem' : '1.7rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: big ? '#fff' : 'var(--text)', lineHeight: 1 }}>
+          <div style={{ fontSize: big ? '3.1rem' : '1.7rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: light ? '#fff' : 'var(--text)', lineHeight: 1 }}>
             {mm}:{ss}
           </div>
-          <div style={{ fontSize: big ? '0.78rem' : '0.6rem', fontWeight: 700, color: big ? 'rgba(255,255,255,0.6)' : 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: big ? 10 : 4 }}>
+          <div style={{ fontSize: big ? '0.78rem' : '0.6rem', fontWeight: 700, color: light ? 'rgba(255,255,255,0.6)' : 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: big ? 10 : 4 }}>
             {PHASES[phase].sub}
           </div>
         </div>
@@ -805,7 +805,8 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
           {/* Center stack */}
           <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: isMobile ? 20 : 26, flexShrink: 0, maxWidth: '100%' }}>
             {Tabs({ light: true })}
-            {Ring({ size: isMobile ? 260 : 320 })}
+            {/* On a phone held sideways, small enough that Start stays on screen */}
+            {Ring({ light: true, size: isMobile ? Math.max(170, Math.min(260, window.innerHeight - 220)) : 320 })}
             {linkedTarget && (
               <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'rgba(255,255,255,0.8)', maxWidth: 360, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {linkedTarget.title}

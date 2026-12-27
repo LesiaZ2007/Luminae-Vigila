@@ -378,12 +378,14 @@ export default function TodoPanel({
         {/* Scrollable content area */}
         <div style={{ flex: 1, overflowY: 'auto' }}>
 
+          {/* These filter the Canvas list too, so they stay when it is shown alone. */}
+          {statusFilters}
+
           {/* To-Do section */}
           {(mobileView === 'todos' || mobileView === 'both') && (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {statusFilters}
               {categoryChips}
-              <div style={{ padding: '12px 16px 24px' }}>
+              <div style={{ padding: `12px 16px ${mobileView === 'todos' ? 'var(--scroll-end, 24px)' : '24px'}` }}>
                 {filtered.length === 0 ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80 }}>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-3)', fontWeight: 500 }}>
@@ -410,6 +412,9 @@ export default function TodoPanel({
                     onReorder={onReorder}
                     isMobile={isMobile}
                   />
+                )}
+                {(filter === 'done' || filter === 'all') && (
+                  <ClearCompletedButton count={clearableCount} onClick={onClearCompleted} />
                 )}
               </div>
             </div>
@@ -1177,7 +1182,7 @@ function CanvasAssignmentItem({ assignment: a, events, todayStr, menuOpen, onMen
     >
       {/* Checkbox */}
       <button
-        className="lv-tap"
+        className="lv-tap lv-tap-wide"
         aria-label={a.done ? 'Mark not done' : 'Mark done'}
         onClick={e => { e.stopPropagation(); onToggle?.(a.id) }}
         style={{

@@ -30,11 +30,12 @@ export default function Select({ value, onChange, options, placeholder = 'Select
     const el = triggerRef.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - r.bottom
+    const view       = window.visualViewport // shorter than the window while a keyboard is up
+    const spaceBelow = (view ? Math.min(window.innerHeight, view.offsetTop + view.height) : window.innerHeight) - r.bottom
     const spaceAbove = r.top
     const desired    = Math.min(264, options.length * 40 + 8)
     const openUp     = spaceBelow < desired && spaceAbove > spaceBelow
-    const maxH       = Math.max(140, Math.min(264, (openUp ? spaceAbove : spaceBelow) - 14))
+    const maxH       = Math.max(80, Math.min(264, (openUp ? spaceAbove : spaceBelow) - 14))
     setPos({ left: r.left, top: r.top, bottom: r.bottom, width: r.width, openUp, maxH })
   }
 

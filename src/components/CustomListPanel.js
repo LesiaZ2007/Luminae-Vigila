@@ -1041,6 +1041,7 @@ export default function CustomListPanel({
             <div key={list.id} data-tab-id={list.id}
                  style={{ position: 'relative', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
               <button
+                className="lv-list-tab"
                 onClick={() => onSelectList(list.id)}
                 style={{
                   padding: '6px 10px 6px 12px', borderRadius: '8px 8px 0 0',

@@ -762,8 +762,9 @@ export default function WeeklyCalendar({
                 Tasks
               </div>
             )}
-            slotMinTime={slotRange(focused).min}
-            slotMaxTime={slotRange(focused).max}
+            // Always the whole day on a phone, which has no button to bring the rest back.
+            slotMinTime={slotRange(focused && !isMobile).min}
+            slotMaxTime={slotRange(focused && !isMobile).max}
             slotDuration={`00:${String(SLOT_MINUTES).padStart(2, '0')}:00`}
             slotLabelInterval="01:00:00"
             slotLabelFormat={isMobile

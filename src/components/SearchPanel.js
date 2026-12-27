@@ -73,7 +73,7 @@ function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, start
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                   {isTodo && (
-                    <button type="button" className="lv-tap" aria-label={completed ? 'Mark not done' : 'Mark done'}
+                    <button type="button" className="lv-tap lv-tap-wide" aria-label={completed ? 'Mark not done' : 'Mark done'}
                             onClick={e => { e.stopPropagation(); onToggleTodo?.(item.item?.id, item.item?.priority, e) }}
                             style={{
                               width: 18, height: 18, borderRadius: '50%', flexShrink: 0,

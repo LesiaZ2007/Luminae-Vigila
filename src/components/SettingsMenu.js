@@ -32,8 +32,13 @@ export default function SettingsMenu({ theme, onSetTheme, onShowTour, signedIn =
   useEffect(() => {
     if (!open) return
     function onDown(e) { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onResize = () => setOpen(false) // it was placed for the old window size
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    window.addEventListener('resize', onResize)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      window.removeEventListener('resize', onResize)
+    }
   }, [open])
 
   /* The tablet sidebar is narrower than this menu and clips whatever leaves it, so there
@@ -41,7 +46,7 @@ export default function SettingsMenu({ theme, onSetTheme, onShowTour, signedIn =
   function toggle() {
     const r = ref.current?.getBoundingClientRect()
     setPos(r && r.width > 0 && r.width < MENU_MIN_WIDTH
-      ? { position: 'fixed', left: r.left, right: 'auto', bottom: window.innerHeight - r.top + 6, width: MENU_MIN_WIDTH + 20, maxHeight: r.top - 14 }
+      ? { position: 'fixed', left: r.left, right: 'auto', bottom: window.innerHeight - r.top + 6, width: MENU_MIN_WIDTH, maxHeight: r.top - 14 }
       : null)
     setOpen(v => !v)
   }

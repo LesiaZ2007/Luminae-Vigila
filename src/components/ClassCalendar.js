@@ -272,7 +272,7 @@ function DayPanel({ date, anchor, items, todayStr, onClickItem, onToggleItem, on
       {/* No empty-state line: the header already says "nothing due", and saying it
           twice in a panel this small reads as a bug. An empty day is just a header. */}
       {items.length > 0 && (
-        <div style={{ overflowY: 'auto', padding: '8px 8px 10px' }}>
+        <div data-popover-scroll style={{ overflowY: 'auto', padding: '8px 8px 10px' }}>
           {items.map(i => (
             <DayRow key={i.id} item={i} overdue={isOverdue(i, todayStr)}
                     onClick={onClickItem} onToggle={onToggleItem} />

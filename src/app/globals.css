@@ -398,6 +398,7 @@ select option {
   justify-content: space-between;
   padding: 18px 24px 14px;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .modal-header h2 {
@@ -410,6 +411,7 @@ select option {
   padding: 20px 24px 24px;
   overflow-y: auto;
   max-height: 75dvh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1047,7 +1049,8 @@ select option {
 /* ══════════════════════════════════════════════
    TABLET (640 – 1099 px, the same cut-off as isTablet in Planner.js) toolbar tweaks
 ══════════════════════════════════════════════ */
-@media (min-width: 640px) and (max-width: 1099px) and (min-height: 500px) {
+@media (min-width: 640px) and (max-width: 1099px) and (min-height: 500px),
+       (min-width: 640px) and (max-width: 1099px) and (pointer: fine) {
   .fc .fc-toolbar-title { font-size: 0.92rem !important; }
   .fc .fc-button {
     font-size: 0.72rem !important;
@@ -1132,9 +1135,15 @@ select option {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
   textarea, select, .lv-note-body { font-size: 16px !important; }
 
-  /* A small control that looks the same but can be hit with a thumb. */
+  /* A small control that looks the same but can be hit with a thumb. The extra area only
+     goes up and down: these sit side by side, and reaching sideways meant the edge of
+     Restore belonged to the Delete next to it. Width is real width instead. The -wide
+     ones stand alone (a tick-box at the front of a row) and can reach all round. */
   .lv-tap { position: relative; }
-  .lv-tap::after { content: ''; position: absolute; inset: -10px -6px; }
+  .lv-tap:not(.lv-tap-wide) { min-width: 30px; justify-content: center; }
+  .lv-tap::after { content: ''; position: absolute; inset: -9px 0; }
+  .lv-tap-wide::after { inset: -10px; }
+  .lv-list-tab { padding-right: 34px !important; }
 
   /* Nothing to hover with, so what hovering reveals is simply there. */
   .lv-hover-action { opacity: 0.75; }
