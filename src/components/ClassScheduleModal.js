@@ -379,12 +379,12 @@ export default function ClassScheduleModal({
           </div>
 
           {/* Times */}
-          <div style={{ display: 'flex', gap: 10 }}>
-            <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ flex: '1 1 136px' }}>
               <label className="field-label">Start Time</label>
               <TimePicker value={startTime} onChange={setStartTime} />
             </div>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: '1 1 136px' }}>
               <label className="field-label">End Time</label>
               <TimePicker value={endTime} onChange={setEndTime} />
             </div>
@@ -407,12 +407,12 @@ export default function ClassScheduleModal({
                 <input type="text" value={semesterName} onChange={e => setSemesterName(e.target.value)}
                        placeholder={defaultSemesterName(semesterStart) || 'e.g. Spring 2027'} className="field" />
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ flex: '1 1 136px' }}>
                   <label className="field-label">Semester Start</label>
                   <DatePicker value={semesterStart} onChange={setSemesterStart} />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: '1 1 136px' }}>
                   <label className="field-label">Semester End</label>
                   <DatePicker value={semesterEnd} onChange={setSemesterEnd} min={semesterStart} />
                 </div>

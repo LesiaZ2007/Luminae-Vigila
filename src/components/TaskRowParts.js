@@ -55,6 +55,7 @@ export function TaskCheckbox({
   return (
     <button
       type="button"
+      className="lv-tap"
       onClick={onClick}
       aria-label={label}
       style={{

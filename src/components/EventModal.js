@@ -542,7 +542,7 @@ export default function EventModal({ event, initialDate, initialEnd, initialAllD
 
             {/* Date */}
             {allDay ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(136px, 100%), 1fr))', gap: 12 }}>
                 <div>
                   <label className="field-label">Start Date</label>
                   <DatePicker value={date} onChange={setDate} />
@@ -561,7 +561,7 @@ export default function EventModal({ event, initialDate, initialEnd, initialAllD
 
             {/* Time */}
             {!allDay && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(136px, 100%), 1fr))', gap: '12px' }}>
                 <div>
                   <label className="field-label">Start</label>
                   <TimePicker value={startTime} onChange={setStartTime} />

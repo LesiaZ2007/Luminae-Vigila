@@ -128,7 +128,7 @@ const FILTERS = [
 export default function TodoPanel({
   todos, events, todoCategories,
   onToggle, onDelete, onAddClick, onEditClick, onCategoriesChange, onToggleSubtask, onAddSubtask, onClearCompleted, onReorder, fullPage,
-  isMobile,
+  isMobile, stacked = false,
   // Canvas props (all optional)
   canvasAssignments = [],
   canvasClasses     = [],
@@ -216,13 +216,14 @@ export default function TodoPanel({
   // On mobile full-page: stacked layout with toggle bubbles instead
   // In the calendar sidebar (!fullPage), merge Canvas into the chronological list instead
   const hasCanvas  = canvasAssignments.length > 0
-  const twoColumn  = !!fullPage && hasCanvas && !isMobile
-  const mobileStack = !!fullPage && hasCanvas && !!isMobile
+  // (`stacked` is the same thing asked for by a tablet too narrow for both columns.)
+  const twoColumn  = !!fullPage && hasCanvas && !isMobile && !stacked
+  const mobileStack = !!fullPage && hasCanvas && (!!isMobile || !!stacked)
 
   // ── Shared sub-renders ──────────────────────────────────────────────────
 
   const todoListContent = (
-    <div style={{ flex: 1, overflowY: 'auto', padding: fullPage ? '16px 28px 40px' : '8px 8px 16px' }}>
+    <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '12px 16px var(--scroll-end, 24px)' : fullPage ? '16px 28px var(--scroll-end, 40px)' : '8px 8px var(--scroll-end, 16px)' }}>
       {filtered.length === 0 && (twoColumn || canvasAssignments.filter(a => !a.hidden).length === 0) ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 100 }}>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-3)', fontWeight: 500 }}>
@@ -282,7 +283,7 @@ export default function TodoPanel({
   )
 
   const statusFilters = (
-    <div style={{ display: 'flex', padding: fullPage ? '8px 24px' : '6px 8px', borderBottom: '1px solid var(--border)', gap: 2, flexShrink: 0 }}>
+    <div style={{ display: 'flex', padding: isMobile ? '8px 12px' : fullPage ? '8px 24px' : '6px 8px', borderBottom: '1px solid var(--border)', gap: 2, flexShrink: 0 }}>
       {FILTERS.map(f => (
         <button key={f.id} onClick={() => setFilter(f.id)}
                 style={{
@@ -297,8 +298,11 @@ export default function TodoPanel({
     </div>
   )
 
+  // Where height is short, the chips slide sideways in one row: wrapped to three, they
+  // used up the tablet's strip before a single task showed.
+  const oneRowChips = !!isMobile || (!!stacked && !fullPage)
   const categoryChips = allCategories.length > 0 && (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: fullPage ? '10px 24px' : '8px 12px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+    <div style={{ display: 'flex', ...(oneRowChips ? { overflowX: 'auto', scrollbarWidth: 'none' } : { flexWrap: 'wrap' }), gap: 6, padding: isMobile ? '10px 16px' : fullPage ? '10px 24px' : '8px 12px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
       {allCategories.map((cat, i) => {
         const active = activeCategories.includes(cat.id)
         /* A hairline where your own categories end and your classes begin. The list is
@@ -319,7 +323,7 @@ export default function TodoPanel({
                     background: active ? cat.color + '18' : 'var(--surface2)',
                     color: active ? cat.color : 'var(--text-3)',
                     fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                    transition: 'all .13s', whiteSpace: 'nowrap',
+                    transition: 'all .13s', whiteSpace: 'nowrap', flexShrink: 0,
                   }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: cat.color }} />
             {cat.label}
@@ -344,11 +348,11 @@ export default function TodoPanel({
         <div style={{ padding: '12px 16px 10px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             {/* View toggle pills */}
-            <div style={{ display: 'flex', gap: 6, background: 'var(--surface)', borderRadius: 999, padding: 3 }}>
+            <div style={{ display: 'flex', gap: 2, background: 'var(--surface)', borderRadius: 999, padding: 3 }}>
               {MOBILE_VIEWS.map(v => (
                 <button key={v.id} onClick={() => setMobileView(v.id)}
                         style={{
-                          padding: '5px 14px', borderRadius: 999, border: 'none',
+                          padding: '6px 13px', borderRadius: 999, border: 'none', whiteSpace: 'nowrap',
                           fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
                           background: mobileView === v.id ? 'var(--blue)' : 'transparent',
                           color:      mobileView === v.id ? '#fff'        : 'var(--text-3)',
@@ -418,7 +422,7 @@ export default function TodoPanel({
 
           {/* Canvas section */}
           {(mobileView === 'canvas' || mobileView === 'both') && (
-            <div style={{ padding: mobileView === 'both' ? '20px 16px 32px' : '0 0 32px' }}>
+            <div style={{ padding: mobileView === 'both' ? '20px 16px var(--scroll-end, 32px)' : '0 0 var(--scroll-end, 32px)' }}>
               {mobileView === 'both' && (
                 <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text)', marginBottom: 12 }}>Canvas</div>
               )}
@@ -498,7 +502,7 @@ export default function TodoPanel({
               <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text)' }}>Canvas</span>
             </div>
             {/* Canvas list */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px 32px' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px var(--scroll-end, 32px)' }}>
               <CanvasAssignmentsSection
                 assignments={canvasAssignments}
                 events={events}
@@ -853,6 +857,7 @@ function TodoItem({ todo, events, canvasClasses = [], todoCategories, todayStr, 
             <button onClick={e => { e.stopPropagation(); setSubtasksExpanded(true); setAddingSubtask(true) }}
                     title="Add subtask"
                     aria-label="Add subtask"
+                    className="lv-tap"
                     style={rowActionStyle(hovered, isMobile, 'todo')}
                     onMouseEnter={e => e.currentTarget.style.color = 'var(--blue)'}
                     onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}>
@@ -864,6 +869,7 @@ function TodoItem({ todo, events, canvasClasses = [], todoCategories, todayStr, 
           <button onClick={e => { e.stopPropagation(); onDelete(todo.id) }}
                   title="Delete task"
                   aria-label="Delete task"
+                  className="lv-tap"
                   style={rowActionStyle(hovered, isMobile, 'todo')}
                   onMouseEnter={e => e.currentTarget.style.color = 'var(--red)'}
                   onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}>
@@ -1171,6 +1177,8 @@ function CanvasAssignmentItem({ assignment: a, events, todayStr, menuOpen, onMen
     >
       {/* Checkbox */}
       <button
+        className="lv-tap"
+        aria-label={a.done ? 'Mark not done' : 'Mark done'}
         onClick={e => { e.stopPropagation(); onToggle?.(a.id) }}
         style={{
           marginTop: 2, width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
@@ -1227,7 +1235,8 @@ function CanvasAssignmentItem({ assignment: a, events, todayStr, menuOpen, onMen
             href={a.htmlUrl} target="_blank" rel="noopener noreferrer"
             onClick={e => e.stopPropagation()}
             title="Open in Canvas"
-            style={{ padding: 4, borderRadius: 6, color: 'rgba(232,117,26,.5)', display: 'flex', transition: 'color .13s', opacity: hovered ? 1 : 0 }}
+            className="lv-tap lv-hover-action"
+            style={{ padding: 4, borderRadius: 6, color: 'rgba(232,117,26,.5)', display: 'flex', transition: 'color .13s, opacity .13s', '--rest': hovered ? 1 : 0 }}
             onMouseEnter={e => e.currentTarget.style.color = 'rgba(232,117,26,.9)'}
             onMouseLeave={e => e.currentTarget.style.color = 'rgba(232,117,26,.5)'}
           >
@@ -1238,8 +1247,10 @@ function CanvasAssignmentItem({ assignment: a, events, todayStr, menuOpen, onMen
         {/* ··· menu */}
         <div style={{ position: 'relative' }}>
           <button
+            className="lv-tap lv-hover-action"
+            aria-label="More"
             onClick={e => { e.stopPropagation(); onMenuToggle() }}
-            style={{ padding: 4, borderRadius: 6, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-3)', opacity: hovered || menuOpen ? 1 : 0, transition: 'opacity .13s, color .13s', display: 'flex' }}
+            style={{ padding: 4, borderRadius: 6, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-3)', '--rest': hovered || menuOpen ? 1 : 0, transition: 'opacity .13s, color .13s', display: 'flex' }}
             onMouseEnter={e => e.currentTarget.style.color = 'var(--text)'}
             onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
           >

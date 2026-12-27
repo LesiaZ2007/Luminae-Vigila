@@ -115,9 +115,30 @@ export default function WeeklyCalendar({
     calendarRef.current?.getApi()?.gotoDate(remembered)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When isMobile first resolves to true (SSR defaults to desktop), switch to day view
+  /* FullCalendar measures itself once and then again only when the *window* resizes. The
+     To-Do panel beside it changes width on its own — it animates narrower as week view
+     opens, and it can be dragged — which left the grid at its old width with a blank
+     strip down the side. Watching the box itself covers every cause. */
+  const gridBoxRef = useRef(null)
   useEffect(() => {
-    if (!isMobile) return
+    const box = gridBoxRef.current
+    if (!box || typeof ResizeObserver === 'undefined') return
+    let frame = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => calendarRef.current?.getApi()?.updateSize())
+    })
+    ro.observe(box)
+    return () => { cancelAnimationFrame(frame); ro.disconnect() }
+  }, [])
+
+  // Shrinking into the phone layout switches to day view. Only on the change itself: run
+  // on every mount, it threw away the view the phone had just remembered.
+  const wasMobile = useRef(isMobile)
+  useEffect(() => {
+    const changed = isMobile !== wasMobile.current
+    wasMobile.current = isMobile
+    if (!isMobile || !changed) return
     const api = calendarRef.current?.getApi()
     if (api && api.view.type !== 'timeGridDay') {
       api.changeView('timeGridDay')
@@ -648,7 +669,7 @@ export default function WeeklyCalendar({
              display: 'flex', flexDirection: 'column',
            }}>
 
-        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <div ref={gridBoxRef} style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
           <FullCalendar
             ref={calendarRef}
             plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
@@ -663,12 +684,17 @@ export default function WeeklyCalendar({
             }}
             buttonText={{ today: 'today' }}
             views={{
+              // Short titles on a phone, where the full date wraps to two or more lines.
+              // The day view spells its date out in the column header anyway.
+              dayGridMonth: isMobile ? { titleFormat: { month: 'short', year: 'numeric' } } : {},
               timeGridWeek: {
+                ...(isMobile && { titleFormat: { month: 'short', day: 'numeric' } }),
                 dayHeaderFormat: isMobile
                   ? { weekday: 'narrow', day: 'numeric' }
                   : { weekday: 'short', day: 'numeric' },
               },
               timeGridDay: {
+                ...(isMobile && { titleFormat: { month: 'short', day: 'numeric' } }),
                 dayHeaderFormat: { weekday: 'long', month: 'short', day: 'numeric' },
               },
             }}

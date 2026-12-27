@@ -210,7 +210,7 @@ export default function EventDetailModal({
 
   return (
     <Dialog label={ev.title || heading} closing={closing} onClose={handleClose}
-            panelStyle={{ width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto' }}>
+            panelStyle={{ width: '100%', maxWidth: 480, maxHeight: 'calc(100dvh - 32px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Header — category or source, and the close button */}
         <div className="modal-header" style={{ gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>

@@ -45,7 +45,7 @@ const FILTERS = [
 
 export default function NotesPanel({
   notes = [], activeNoteId, onSelect, onCreate, onUpdate,
-  onTrash, onRestore, onPurge, onConvert, linkOptions = [], isMobile = false,
+  onTrash, onRestore, onPurge, onConvert, linkOptions = [], isMobile = false, singlePane = false,
   pushToast, signedIn = false,
 }) {
   const [query,  setQuery]  = useState('')
@@ -155,8 +155,10 @@ export default function NotesPanel({
   const trashCount = notes.filter(n => n.trashedAt).length
 
   // On mobile the editor takes over the whole tab once a note is open.
-  const showList   = !isMobile || !activeNote
-  const showEditor = !isMobile || !!activeNote
+  // A narrow tablet does the same, rather than give each half 300px.
+  const onePane    = isMobile || singlePane
+  const showList   = !onePane || !activeNote
+  const showEditor = !onePane || !!activeNote
 
   return (
     <div className="lv-notes-load" style={{ display: 'flex', height: '100%', minHeight: 0, flex: 1, overflow: 'hidden' }}>
@@ -164,14 +166,14 @@ export default function NotesPanel({
       {/* ── List pane ──────────────────────────────────────────────────── */}
       {showList && (
         <div style={{
-          width: isMobile ? '100%' : 300,
+          width: onePane ? '100%' : 300,
           flexShrink: 0,
-          borderRight: isMobile ? 'none' : '1px solid var(--border)',
+          borderRight: onePane ? 'none' : '1px solid var(--border)',
           background: 'var(--surface)',
           display: 'flex', flexDirection: 'column', minHeight: 0,
         }}>
           {/* Header */}
-          <div style={{ padding: isMobile ? '14px 16px 10px' : '16px 16px 10px', flexShrink: 0 }}>
+          <div style={{ padding: isMobile ? '14px 16px 10px' : '18px 16px 10px', flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem', fontWeight: 800, color: 'var(--text)' }}>
                 <NotebookPen size={17} style={{ color: 'var(--blue)' }} />
@@ -181,8 +183,8 @@ export default function NotesPanel({
                 onClick={onCreate}
                 title="New note (W)"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px',
-                  borderRadius: 8, border: 'none', background: 'var(--blue)', color: '#fff',
+                  display: 'flex', alignItems: 'center', gap: 5, padding: isMobile ? '8px 14px' : '6px 12px',
+                  borderRadius: 9, border: 'none', background: 'var(--blue)', color: '#fff',
                   fontFamily: 'inherit', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer',
                 }}>
                 <Plus size={14} /> New
@@ -321,7 +323,7 @@ export default function NotesPanel({
           </div>
 
           {/* List */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 10px 12px' }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 10px var(--scroll-end, 12px)' }}>
             {visible.length === 0 ? (
               <EmptyState filter={filter} query={query} tags={tags} onCreate={onCreate} />
             ) : showGroups ? (
@@ -380,12 +382,12 @@ export default function NotesPanel({
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--surface)' }}>
           {activeNote ? (
             <>
-              {isMobile && (
+              {onePane && (
                 <button
                   onClick={() => onSelect(null)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
-                    margin: '10px 0 0 10px', padding: '5px 9px', borderRadius: 8,
+                    margin: '10px 0 0 10px', padding: '8px 12px', borderRadius: 8,
                     border: '1px solid var(--border)', background: 'transparent',
                     color: 'var(--text-2)', fontFamily: 'inherit', fontSize: '0.74rem',
                     fontWeight: 700, cursor: 'pointer',
@@ -614,7 +616,7 @@ function NoteRow({ note, active, trashed, exiting, indented = false, onClick, on
 
 function IconBtn({ title, onClick, children }) {
   return (
-    <button type="button" title={title} aria-label={title} onClick={onClick}
+    <button type="button" title={title} aria-label={title} onClick={onClick} className="lv-tap"
             style={{
               width: 24, height: 24, borderRadius: 6, flexShrink: 0, border: 'none',
               background: 'transparent', color: 'var(--text-3)', cursor: 'pointer',

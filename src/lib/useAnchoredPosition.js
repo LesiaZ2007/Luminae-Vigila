@@ -48,7 +48,10 @@ export default function useAnchoredPosition(open, triggerRef, popupRef, options 
     // DOM yet, in which case minWidth-ish defaults apply and the layout effect runs
     // again once it is — which is why this is useLayoutEffect and not useEffect:
     // the corrected position is committed before the browser paints.
-    const popH = popupRef.current?.offsetHeight ?? 0
+    // The height it *wants*, too: once capped below, offsetHeight reports the cap, the
+    // cap then looks unnecessary, and the popover flips between the two sizes forever.
+    const pop  = popupRef.current
+    const popH = pop ? pop.scrollHeight + pop.offsetHeight - pop.clientHeight : 0
 
     const spaceBelow = vh - rect.bottom - GAP - MARGIN
     const spaceAbove = rect.top - GAP - MARGIN

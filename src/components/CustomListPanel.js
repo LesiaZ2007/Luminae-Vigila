@@ -205,14 +205,14 @@ function ListEditor({ initial, onSave, onCancel, saveLabel = 'Save' }) {
 }
 
 // The list modals' own panel: narrower and more tightly padded than the form modals.
-const LIST_PANEL = { width: 'min(420px,100%)', borderRadius: 18, padding: '24px 24px 20px' }
+const LIST_PANEL = { width: 'min(420px,100%)', borderRadius: 18, padding: 'clamp(16px, 5vw, 24px)', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto' }
 
 // ── New-list creation modal ────────────────────────────────────────────────
 export function NewListModal({ onClose, onCreate }) {
   return (
     <Dialog label="New custom list" onClose={onClose} panelStyle={LIST_PANEL}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>New custom list</span>
+          <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text)' }}>New custom list</span>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4, borderRadius: 6 }}>
             <X size={16} />
           </button>
@@ -231,7 +231,7 @@ function EditListModal({ list, onClose, onSave }) {
   return (
     <Dialog label="Edit list" onClose={onClose} panelStyle={LIST_PANEL}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>Edit list</span>
+          <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text)' }}>Edit list</span>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: 4, borderRadius: 6 }}>
             <X size={16} />
           </button>
@@ -290,11 +290,11 @@ function SubtaskRow({ subtask, listColor, onToggle, onDelete, onUpdateText }) {
         />
       ) : (
         <span
-          onDoubleClick={() => !subtask.checked && setEditing(true)}
+          onClick={() => !subtask.checked && setEditing(true)}
           style={{
             flex: 1, fontSize: '0.78rem', color: subtask.checked ? 'var(--text-3)' : 'var(--text-2)',
             textDecoration: subtask.checked ? 'line-through' : 'none',
-            cursor: subtask.checked ? 'default' : 'text',
+            cursor: subtask.checked ? 'default' : 'pointer',
           }}
         >
           {subtask.text}
@@ -368,8 +368,8 @@ function ListItem({
       if (rect) {
         // Position below the button; if too close to bottom, flip upward
         const spaceBelow = window.innerHeight - rect.bottom
-        const menuH = 200 // approx
-        const top = spaceBelow > menuH ? rect.bottom + 4 : rect.top - menuH - 4
+        const menuH = 236 // approx
+        const top = spaceBelow > menuH ? rect.bottom + 4 : Math.max(8, rect.top - menuH - 4)
         // Right-align to button; don't overflow left
         const right = window.innerWidth - rect.right
         setMenuPos({ top, right: Math.max(right, 8) })
@@ -424,6 +424,21 @@ function ListItem({
       </div>
 
       <div style={{ height: 1, background: 'var(--border)' }} />
+
+      {/* Rename — double-clicking the text does the same, but nobody double-clicks a phone */}
+      {!item.checked && (
+        <>
+          <button
+            onClick={() => { setEditingText(true); setMenuOpen(false) }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.78rem', color: 'var(--text-2)', textAlign: 'left', transition: 'background .12s' }}
+            onMouseEnter={e => e.currentTarget.style.background = 'var(--surface2)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'none'}
+          >
+            <Pencil size={12} /> Edit text
+          </button>
+          <div style={{ height: 1, background: 'var(--border)' }} />
+        </>
+      )}
 
       {/* Add subtask */}
       <button
@@ -534,7 +549,7 @@ function ListItem({
                   fontSize: '0.875rem', fontWeight: 500, color: item.checked ? 'var(--text-3)' : 'var(--text)',
                   textDecoration: item.checked ? 'line-through' : 'none',
                   lineHeight: 1.35, display: 'block',
-                  cursor: item.checked ? 'default' : 'text',
+                  cursor: 'default',
                 }}
               >
                 {item.text}
@@ -589,6 +604,7 @@ function ListItem({
               onClick={e => { e.stopPropagation(); onAddSubtask(item.id) }}
               title="Add subtask"
               aria-label="Add subtask"
+              className="lv-tap"
               style={actionStyle}
               onMouseEnter={e => e.currentTarget.style.color = 'var(--blue)'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
@@ -601,6 +617,7 @@ function ListItem({
               onClick={openMenu}
               title="More"
               aria-label="More options"
+              className="lv-tap"
               style={{ ...actionStyle, opacity: menuOpen ? 1 : actionStyle.opacity }}
             >
               <MoreHorizontal size={14} />
@@ -610,6 +627,7 @@ function ListItem({
               onClick={e => { e.stopPropagation(); onDelete(item.id) }}
               title="Delete item"
               aria-label="Delete item"
+              className="lv-tap"
               style={actionStyle}
               onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
               onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
@@ -763,7 +781,7 @@ function CustomListBody({ list, isMobile, onUpdateList, onDeleteList, fullPage }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       {/* List header */}
-      <div style={{ padding: fullPage ? '16px 28px 12px' : '10px 16px 8px', borderBottom: '1px solid var(--border)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ padding: isMobile ? '12px 16px 10px' : fullPage ? '16px 28px 12px' : '10px 16px 8px', borderBottom: '1px solid var(--border)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <ListIconDisplay icon={list.icon} size={16} color={accent} />
           <span
@@ -878,7 +896,7 @@ function CustomListBody({ list, isMobile, onUpdateList, onDeleteList, fullPage }
       </div>
 
       {/* Items list */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: fullPage ? '8px 24px 40px' : '6px 12px 20px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '8px 12px var(--scroll-end, 24px)' : fullPage ? '8px 24px var(--scroll-end, 40px)' : '6px 12px var(--scroll-end, 20px)' }}>
         {items.length === 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 80 }}>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-3)', fontWeight: 500 }}>No items yet — add one above</p>
@@ -1049,6 +1067,7 @@ export default function CustomListPanel({
 
               {/* × delete tab button */}
               <button
+                className="lv-tap"
                 onClick={e => confirmDeleteTab(e, list.id)}
                 title={`Delete ${list.name}`}
                 style={{

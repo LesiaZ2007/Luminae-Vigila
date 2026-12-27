@@ -69,7 +69,7 @@ export default function AssignmentDetailModal({ assignment: a, courseColor, onCl
 
   return (
     <Dialog label={a.title || 'Assignment'} closing={closing} onClose={handleClose}
-            panelStyle={{ width: '100%', maxWidth: 520, maxHeight: '85vh', overflowY: 'auto' }}>
+            panelStyle={{ width: '100%', maxWidth: 520, maxHeight: 'calc(100dvh - 32px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Header */}
         <div className="modal-header" style={{ gap: 10 }}>
           {/* Course color dot + name */}
@@ -208,7 +208,7 @@ export default function AssignmentDetailModal({ assignment: a, courseColor, onCl
                 {notes}
               </div>
             ) : (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-3)', fontStyle: 'italic' }}>No notes yet.</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-3)' }}>No notes yet.</div>
             )}
           </div>
 

@@ -37,15 +37,15 @@ function matchesDateRange(itemDate, dateFrom, dateTo) {
   return true
 }
 
-function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, startIndex }) {
+function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, startIndex, isMobile }) {
   if (!items.length) return null
   return (
-    <div style={{ borderRadius: 16, background: 'var(--surface)', padding: 16, border: '1px solid var(--border)' }}>
+    <div style={{ borderRadius: 16, background: 'var(--surface)', padding: 16, minWidth: 0, border: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text)' }}>{title}</div>
         <div style={{ fontSize: '0.72rem', color: 'var(--text-3)' }}>{items.length}</div>
       </div>
-      <div style={{ display: 'grid', gap: 10, maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, ...(isMobile ? null : { maxHeight: 320, overflowY: 'auto', paddingRight: 2 }) }}>
         {items.map((item, localIdx) => {
           const globalIdx = startIndex + localIdx
           const isFocused = focusedIndex === globalIdx
@@ -63,17 +63,17 @@ function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, start
                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(item) } }}
                  style={{
                    textAlign: 'left', width: '100%', padding: '11px 13px', borderRadius: 12,
-                   border: isFocused ? '1px solid rgba(147,197,253,.4)' : '1px solid rgba(147,197,253,.1)',
-                   background: isFocused ? 'rgba(147,197,253,.12)' : 'rgba(255,255,255,.03)',
+                   border: isFocused ? '1px solid var(--blue)' : '1px solid var(--border)',
+                   background: isFocused ? 'var(--blue-bg)' : 'transparent',
                    color: 'var(--text)', cursor: 'pointer', transition: 'background .15s', opacity: isHidden ? 0.45 : 1,
                    outline: isFocused ? '2px solid rgba(147,197,253,.25)' : 'none',
                  }}
-                 onMouseEnter={e => { if (!isFocused) e.currentTarget.style.background = 'rgba(147,197,253,.08)' }}
-                 onMouseLeave={e => { if (!isFocused) e.currentTarget.style.background = 'rgba(255,255,255,.03)' }}>
+                 onMouseEnter={e => { if (!isFocused) e.currentTarget.style.background = 'var(--surface2)' }}
+                 onMouseLeave={e => { if (!isFocused) e.currentTarget.style.background = 'transparent' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                   {isTodo && (
-                    <button type="button"
+                    <button type="button" className="lv-tap" aria-label={completed ? 'Mark not done' : 'Mark done'}
                             onClick={e => { e.stopPropagation(); onToggleTodo?.(item.item?.id, item.item?.priority, e) }}
                             style={{
                               width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
@@ -94,9 +94,9 @@ function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, start
                     {item.label}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, maxWidth: '45%' }}>
                   {isHidden && (
-                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'rgba(147,197,253,.5)', background: 'rgba(147,197,253,.08)', borderRadius: 999, padding: '2px 6px', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-3)', background: 'var(--surface2)', borderRadius: 999, padding: '2px 6px', whiteSpace: 'nowrap' }}>
                       hidden
                     </span>
                   )}
@@ -106,7 +106,7 @@ function ResultGroup({ title, items, onSelect, onToggleTodo, focusedIndex, start
                     </span>
                   )}
                   {item.tagLabel && (
-                    <span style={{ fontSize: '0.66rem', fontWeight: 700, color: item.tagColor || 'var(--text-3)', background: 'rgba(255,255,255,.05)', borderRadius: 999, padding: '3px 7px', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.66rem', fontWeight: 700, color: item.tagColor || 'var(--text-3)', background: 'var(--surface2)', borderRadius: 999, padding: '3px 7px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {item.tagLabel}
                     </span>
                   )}
@@ -263,8 +263,8 @@ export default function SearchPanel({
                 handleSelect(flatResults[focusedIndex])
               }
             }}
-            placeholder="Search events, tasks, and Canvas…"
-            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontFamily: 'inherit', fontSize: '0.92rem' }}
+            placeholder={isMobile ? "Search everything…" : "Search events, tasks, and Canvas…"}
+            style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text)', fontFamily: 'inherit', fontSize: '0.92rem' }}
           />
           {query && (
             <button onClick={() => onQueryChange('')}
@@ -276,7 +276,7 @@ export default function SearchPanel({
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: isMobile ? 'flex-start' : 'flex-end' }}>
           {SEARCH_TYPES.map(opt => (
             <button key={opt.id} onClick={() => onScopeChange(opt.id)}
-                    style={{ borderRadius: 999, border: '1px solid', borderColor: scope === opt.id ? 'var(--blue)' : 'rgba(255,255,255,.08)', background: scope === opt.id ? 'var(--blue-bg)' : 'transparent', color: scope === opt.id ? 'var(--blue-text)' : 'var(--text-2)', padding: '7px 12px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, fontFamily: 'inherit' }}>
+                    style={{ borderRadius: 999, border: '1px solid', borderColor: scope === opt.id ? 'var(--blue)' : 'var(--border)', background: scope === opt.id ? 'var(--blue-bg)' : 'transparent', color: scope === opt.id ? 'var(--blue-text)' : 'var(--text-2)', padding: '7px 12px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, fontFamily: 'inherit' }}>
               {opt.label}
             </button>
           ))}
@@ -287,7 +287,7 @@ export default function SearchPanel({
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: showDates ? 10 : 18 }}>
         {STATUS_OPTIONS.map(opt => (
           <button key={opt.id} onClick={() => onStatusChange(opt.id)}
-                  style={{ borderRadius: 999, border: '1px solid', borderColor: status === opt.id ? 'var(--blue)' : 'rgba(255,255,255,.08)', background: status === opt.id ? 'var(--blue-bg)' : 'transparent', color: status === opt.id ? 'var(--blue-text)' : 'var(--text-2)', padding: '7px 12px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, fontFamily: 'inherit' }}>
+                  style={{ borderRadius: 999, border: '1px solid', borderColor: status === opt.id ? 'var(--blue)' : 'var(--border)', background: status === opt.id ? 'var(--blue-bg)' : 'transparent', color: status === opt.id ? 'var(--blue-text)' : 'var(--text-2)', padding: '7px 12px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, fontFamily: 'inherit' }}>
             {opt.label}
           </button>
         ))}
@@ -295,7 +295,7 @@ export default function SearchPanel({
           onClick={() => { setShowDates(v => !v); if (showDates) { setDateFrom(''); setDateTo('') } }}
           style={{
             marginLeft: 'auto', borderRadius: 999, border: '1px solid',
-            borderColor: (showDates || dateFrom || dateTo) ? 'var(--blue)' : 'rgba(255,255,255,.08)',
+            borderColor: (showDates || dateFrom || dateTo) ? 'var(--blue)' : 'var(--border)',
             background: (showDates || dateFrom || dateTo) ? 'var(--blue-bg)' : 'transparent',
             color: (showDates || dateFrom || dateTo) ? 'var(--blue-text)' : 'var(--text-2)',
             padding: '7px 12px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, fontFamily: 'inherit',
@@ -340,7 +340,7 @@ export default function SearchPanel({
           {(dateFrom || dateTo) && (
             <button
               onClick={() => { setDateFrom(''); setDateTo('') }}
-              style={{ alignSelf: 'flex-end', marginBottom: 1, padding: '7px 10px', borderRadius: 10, border: '1px solid rgba(255,255,255,.08)', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', fontSize: '0.76rem', fontFamily: 'inherit' }}>
+              style={{ alignSelf: 'flex-end', marginBottom: 1, padding: '7px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', fontSize: '0.76rem', fontFamily: 'inherit' }}>
               Clear
             </button>
           )}
@@ -397,6 +397,7 @@ export default function SearchPanel({
             {/* Canvas always first, full-width */}
             {hasCanvas && (
               <ResultGroup
+                isMobile={isMobile}
                 title="Canvas"
                 items={filteredCanvas.slice(0, 5)}
                 onSelect={handleSelect}
@@ -408,22 +409,22 @@ export default function SearchPanel({
             {/* Tasks (left) + Events (right) — split on desktop, stacked on mobile */}
             {showSplit ? (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
-                <ResultGroup title="Tasks"  items={filteredTodos} onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={todosStart} />
-                <ResultGroup title="Events" items={allEvents}     onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={eventsStart} />
+                <ResultGroup isMobile={isMobile} title="Tasks"  items={filteredTodos} onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={todosStart} />
+                <ResultGroup isMobile={isMobile} title="Events" items={allEvents}     onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={eventsStart} />
               </div>
             ) : (
               <>
-                {hasTasks  && <ResultGroup title="Tasks"  items={filteredTodos} onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={todosStart} />}
-                {hasEvents && <ResultGroup title="Events" items={allEvents}     onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={eventsStart} />}
+                {hasTasks  && <ResultGroup isMobile={isMobile} title="Tasks"  items={filteredTodos} onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={todosStart} />}
+                {hasEvents && <ResultGroup isMobile={isMobile} title="Events" items={allEvents}     onSelect={handleSelect} onToggleTodo={handleToggleTodo} focusedIndex={focusedIndex} startIndex={eventsStart} />}
               </>
             )}
 
             {hasNotes && (
-              <ResultGroup title="Notes" items={filteredNotes} onSelect={handleSelect} focusedIndex={focusedIndex} startIndex={notesStart} />
+              <ResultGroup isMobile={isMobile} title="Notes" items={filteredNotes} onSelect={handleSelect} focusedIndex={focusedIndex} startIndex={notesStart} />
             )}
 
             {hasListItems && (
-              <ResultGroup title="List items" items={filteredListItems} onSelect={handleSelect} focusedIndex={focusedIndex} startIndex={listStart} />
+              <ResultGroup isMobile={isMobile} title="List items" items={filteredListItems} onSelect={handleSelect} focusedIndex={focusedIndex} startIndex={listStart} />
             )}
           </div>
         )}

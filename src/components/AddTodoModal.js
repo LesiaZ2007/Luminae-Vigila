@@ -453,7 +453,7 @@ export default function AddTodoModal({ events, canvasClasses = [], todoCategorie
                           title="Click to edit"
                           onClick={() => { setEditingIdx(i); setEditingVal(st.title) }}
                           style={{
-                            flex: 1, fontSize: '0.82rem', cursor: 'text',
+                            flex: 1, fontSize: '0.82rem', cursor: 'pointer',
                             color: st.completed ? 'var(--text-3)' : 'var(--text)',
                             textDecoration: st.completed ? 'line-through' : 'none',
                           }}>

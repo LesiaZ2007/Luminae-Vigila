@@ -409,7 +409,7 @@ select option {
 .modal-body {
   padding: 20px 24px 24px;
   overflow-y: auto;
-  max-height: 75vh;
+  max-height: 75dvh;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1006,16 +1006,17 @@ select option {
    Inspired by Google Calendar mobile: day view
    default, narrow headers, readable event text.
 ══════════════════════════════════════════════ */
-@media (max-width: 639px) {
+/* The second half of each of these phone queries is a phone on its side — see useIsPhone. */
+@media (max-width: 639px), (max-height: 499px) and (pointer: coarse) {
   /* Toolbar: tighter spacing + readable text so Month/Week/Day all fit */
-  .fc .fc-toolbar-title { font-size: 0.88rem !important; }
+  .fc .fc-toolbar-title { font-size: 0.88rem !important; white-space: nowrap; }
   .fc .fc-toolbar { gap: 3px; flex-wrap: nowrap; }
   .fc .fc-toolbar-chunk { display: flex; align-items: center; gap: 3px; }
   .fc .fc-button {
     font-size: 0.75rem !important;
     padding: 7px 10px !important;
     letter-spacing: 0 !important;
-    min-height: 34px !important;
+    min-height: 36px !important;
   }
   /* Prev / Next arrows get a little extra room */
   .fc .fc-prev-button,
@@ -1044,9 +1045,9 @@ select option {
 }
 
 /* ══════════════════════════════════════════════
-   TABLET (640 – 1023 px) toolbar tweaks
+   TABLET (640 – 1099 px, the same cut-off as isTablet in Planner.js) toolbar tweaks
 ══════════════════════════════════════════════ */
-@media (min-width: 640px) and (max-width: 1023px) {
+@media (min-width: 640px) and (max-width: 1099px) and (min-height: 500px) {
   .fc .fc-toolbar-title { font-size: 0.92rem !important; }
   .fc .fc-button {
     font-size: 0.72rem !important;
@@ -1057,11 +1058,11 @@ select option {
 /* ══════════════════════════════════════════════
    MOBILE — MODAL & OVERLAY FIXES (< 640 px)
 ══════════════════════════════════════════════ */
-@media (max-width: 639px) {
+@media (max-width: 639px), (max-height: 499px) and (pointer: coarse) {
   /* Modals: full-width with smaller radius and less padding so they fit */
   .modal-surface {
     border-radius: 16px !important;
-    max-height: calc(100dvh - 48px) !important;
+    max-height: calc(100dvh - 32px) !important;
   }
   .modal-header {
     padding: 14px 16px 12px !important;
@@ -1076,11 +1077,72 @@ select option {
   .lv-mobile-settings {
     overflow-x: hidden;
   }
+}
 
-  /* Ensure bottom-nav tap targets are tall enough */
-  .lv-bottom-nav button {
-    min-height: 52px;
-  }
+/* ══════════════════════════════════════════════
+   PHONE TAB BAR
+   Eight tabs. Each gets an equal share and may never push the bar wider than the
+   screen — at 320px it used to, taking "More" and the whole page sideways with it.
+══════════════════════════════════════════════ */
+.lv-bottom-nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 0;
+  font-size: 0.66rem;
+}
+.lv-bottom-nav span { line-height: 1; white-space: nowrap; letter-spacing: -0.02em; }
+.lv-bottom-nav svg { flex-shrink: 0; }
+@media (max-width: 389px) {
+  .lv-bottom-nav button { font-size: 0.62rem; }
+}
+/* Too narrow for eight words: only the tab you are on is named. */
+@media (max-width: 359px) {
+  .fc .fc-button { padding: 7px 7px !important; }
+  .fc .fc-prev-button, .fc .fc-next-button { padding: 7px 5px !important; }
+  .fc .fc-toolbar-title { font-size: 0.82rem !important; }
+  /* No room beside the date in a 38px cell; the dots under it still show the day's work. */
+  .lv-day-count { display: none; }
+  .lv-bottom-nav button:not([aria-current]) span { display: none; }
+  .lv-bottom-nav button[aria-current] { flex: 0 0 52px; }
+}
+/* On its side: icon and word on one line, so the bar takes less of the little height. */
+@media (max-height: 499px) and (min-width: 560px) {
+  .lv-bottom-nav button { flex-direction: row; gap: 6px; min-height: 42px; padding: 4px 0; }
+  .lv-bottom-nav svg { width: 18px; height: 18px; }
+}
+
+/* ══════════════════════════════════════════════
+   TOUCH
+══════════════════════════════════════════════ */
+.lv-hover-action { opacity: var(--rest, 1); }
+.lv-note-dots { display: flex; gap: 4px; }
+.lv-note-dots button { width: 15px; height: 15px; }
+.lv-cat-dots { display: flex; flex-wrap: wrap; gap: 4px; width: 120px; flex-shrink: 0; }
+.lv-cat-dots button { width: 16px; height: 16px; }
+
+@media (pointer: coarse) {
+  /* iOS zooms the page into any field under 16px and does not zoom back out. The
+     sizes are set inline in a couple of dozen places, hence !important. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea, select, .lv-note-body { font-size: 16px !important; }
+
+  /* A small control that looks the same but can be hit with a thumb. */
+  .lv-tap { position: relative; }
+  .lv-tap::after { content: ''; position: absolute; inset: -10px -6px; }
+
+  /* Nothing to hover with, so what hovering reveals is simply there. */
+  .lv-hover-action { opacity: 0.75; }
+
+  .lv-note-dots { gap: 8px; }
+  .lv-note-dots button { width: 24px; height: 24px; }
+  .lv-cat-dots { width: 100%; gap: 10px; }
+  .lv-cat-dots button { width: 26px; height: 26px; }
 }
 
 
@@ -1115,7 +1177,6 @@ select option {
   border-left: 3px solid var(--blue);
   padding-left: 0.9em;
   color: var(--text-2);
-  font-style: italic;
 }
 
 .lv-note-body code {

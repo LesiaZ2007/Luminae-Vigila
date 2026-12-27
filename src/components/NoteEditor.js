@@ -56,6 +56,8 @@ export const HIGHLIGHT_COLORS = [
   { name: 'Purple', value: '#ddd6fe' },
 ]
 
+const HIGHLIGHT_POP_WIDTH = 206
+
 // Note card accents — same palette as custom lists so the two features rhyme.
 export const NOTE_COLORS = [
   '#3a6fa8', '#ef4444', '#10b981', '#f59e0b',
@@ -314,7 +316,7 @@ export default function NoteEditor({
                 onClick={() => {
                   if (highlightAnchor) { setHighlightAnchor(null); return }
                   const r = highlightBtnRef.current?.getBoundingClientRect()
-                  if (r) setHighlightAnchor({ top: r.bottom + 6, left: r.left })
+                  if (r) setHighlightAnchor({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - HIGHLIGHT_POP_WIDTH - 8)) })
                 }}>
             <Highlighter size={15} style={activeHighlight ? { color: activeHighlight } : undefined} />
           </TBtn>
@@ -474,13 +476,16 @@ export default function NoteEditor({
         )}
 
         {/* Color swatches + actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 4 }}>
+        {/* The popovers below hang off this row, not off their own buttons: on a phone the row
+            wraps, a button can land at the left edge, and a popover pinned to it ran off
+            the screen. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', position: 'relative' }}>
+          <div className="lv-note-dots">
             {NOTE_COLORS.map(c => (
               <button key={c} type="button" title="Note color"
                       onClick={() => onChange({ color: c })}
                       style={{
-                        width: 15, height: 15, borderRadius: '50%', background: c, padding: 0,
+                        borderRadius: '50%', background: c, padding: 0,
                         border: note.color === c ? '2px solid var(--text)' : '1px solid var(--border)',
                         cursor: 'pointer', flexShrink: 0,
                       }} />
@@ -491,7 +496,7 @@ export default function NoteEditor({
 
           {/* Link to a course / event / task */}
           {linkOptions.length > 0 && (
-            <div style={{ position: 'relative' }}>
+            <div>
               <button type="button" onClick={() => setShowLink(v => !v)}
                       title={note.linkedTo ? `Linked to ${note.linkedTo.label}` : 'Link to a course, event, or task'}
                       style={metaBtn(!!note.linkedTo)}>
@@ -502,7 +507,7 @@ export default function NoteEditor({
                 <>
                   <div onClick={() => setShowLink(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
                   <div style={{
-                    position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 240, maxHeight: 260,
+                    position: 'absolute', bottom: 'calc(100% + 6px)', right: 0, zIndex: 61, width: 240, maxHeight: 'min(260px, 45dvh)',
                     overflowY: 'auto', borderRadius: 10, background: 'var(--surface)',
                     border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)', padding: 5,
                   }}>
@@ -529,7 +534,7 @@ export default function NoteEditor({
 
           {/* Turn into a task or event */}
           {onConvert && (
-            <div style={{ position: 'relative' }}>
+            <div>
               <button type="button" onClick={() => setShowConvert(v => !v)}
                       title="Turn this note (or the selected text) into a task or event"
                       style={metaBtn(false)}>
@@ -539,7 +544,7 @@ export default function NoteEditor({
                 <>
                   <div onClick={() => setShowConvert(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
                   <div className="lv-pop-in" style={{
-                    position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 200,
+                    position: 'absolute', bottom: 'calc(100% + 6px)', right: 0, zIndex: 61, width: 200,
                     borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)',
                     boxShadow: 'var(--shadow-md)', padding: 5,
                   }}>
@@ -561,7 +566,7 @@ export default function NoteEditor({
           )}
 
           {/* Reminder */}
-          <div style={{ position: 'relative' }}>
+          <div>
             <button type="button" onClick={() => setShowReminder(v => !v)}
                     title={note.reminder ? `Reminder: ${note.reminder.label}` : 'Set a reminder'}
                     style={metaBtn(!!note.reminder)}>
@@ -608,7 +613,7 @@ function ReminderPopover({ reminder, onClose, onSet }) {
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
       <div style={{
-        position: 'absolute', bottom: 28, right: 0, zIndex: 61, width: 240,
+        position: 'absolute', bottom: 'calc(100% + 6px)', right: 0, zIndex: 61, width: 240,
         borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--border)',
         boxShadow: 'var(--shadow-md)', padding: 12,
       }}>

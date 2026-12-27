@@ -734,6 +734,9 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
           position: 'fixed', inset: 0, zIndex: 4000, overflow: 'hidden',
           background: 'radial-gradient(circle at 50% 30%, #243b55 0%, #16243a 55%, #0b1422 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          // The recap and the background picker are pinned to the corners of a big screen.
+          // A phone has no spare corners, so there everything is one column that scrolls.
+          ...(isMobile && { overflowY: 'auto', justifyContent: 'flex-start', gap: 22, padding: '64px 16px calc(24px + env(safe-area-inset-bottom, 0px))' }),
           animation: 'lv-backdrop-in .25s ease',
         }}>
           <BackgroundFX type={settings.fx} accent={accent} />
@@ -784,8 +787,10 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
 
           {/* Weekly recap — glassy card that blends with the dark zen backdrop */}
           <div style={{
-            position: 'absolute', top: 58, left: 20, zIndex: 3,
-            width: 224, maxWidth: 'calc(100vw - 40px)',
+            ...(isMobile
+              ? { position: 'relative', order: 3, flexShrink: 0, width: 300 }
+              : { position: 'absolute', top: 58, left: 20, width: 224 }), zIndex: 3,
+            maxWidth: 'calc(100vw - 40px)',
             background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)',
             borderRadius: 16, padding: '11px 13px',
             backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
@@ -798,7 +803,7 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
           </div>
 
           {/* Center stack */}
-          <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26 }}>
+          <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: isMobile ? 20 : 26, flexShrink: 0, maxWidth: '100%' }}>
             {Tabs({ light: true })}
             {Ring({ size: isMobile ? 260 : 320 })}
             {linkedTarget && (
@@ -810,15 +815,15 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
           </div>
 
           {/* Background picker */}
-          <div style={{ position: 'absolute', bottom: 30, left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, zIndex: 2 }}>
+          <div style={{ ...(isMobile ? { position: 'relative', flexShrink: 0, maxWidth: '100%' } : { position: 'absolute', bottom: 30, left: 0, right: 0 }), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, zIndex: 2 }}>
             <div style={{ display: 'flex', gap: 6, background: 'rgba(0,0,0,0.25)', padding: 5, borderRadius: 999, backdropFilter: 'blur(8px)' }}>
               {FX_OPTIONS.map(opt => {
                 const on = settings.fx === opt.id
                 return (
                   <button key={opt.id} onClick={() => setSettings(s => ({ ...s, fx: opt.id }))}
                     style={{
-                      padding: '6px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                      fontSize: '0.72rem', fontWeight: 700, transition: 'background .15s, color .15s',
+                      padding: isMobile ? '9px 10px' : '6px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                      fontSize: '0.72rem', fontWeight: 700, transition: 'background .15s, color .15s', whiteSpace: 'nowrap',
                       background: on ? 'rgba(255,255,255,0.92)' : 'transparent',
                       color: on ? '#16243a' : 'rgba(255,255,255,0.65)',
                     }}>
@@ -839,7 +844,7 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
   /* ════════════ COMPACT PANEL ════════════ */
   const panelStyle = isMobile
     ? { position: 'fixed', left: 12, right: 12, bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', zIndex: 2001 }
-    : { position: 'fixed', right: 20, bottom: 86, width: 320, zIndex: 2001 }
+    : { position: 'fixed', right: 20, bottom: 'calc(var(--fab-bottom, 24px) + 62px)', width: 320, zIndex: 2001 }
 
   return (
     <>
@@ -849,7 +854,7 @@ export default function FocusTimer({ open, onClose, isMobile, todos = [], canvas
       <div style={{
         ...panelStyle,
         maxWidth: 'calc(100vw - 24px)',
-        maxHeight: isMobile ? 'calc(100dvh - 92px)' : 'calc(100dvh - 110px)',
+        maxHeight: isMobile ? 'calc(100dvh - 92px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px))' : 'calc(100dvh - var(--fab-bottom, 24px) - 80px)',
         overflowY: 'auto',
         background: 'var(--surface)', border: '1px solid var(--border)',
         borderRadius: 20, boxShadow: 'var(--shadow-modal)',

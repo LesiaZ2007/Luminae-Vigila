@@ -404,7 +404,7 @@ export default function ImportExportButton({
       {open && (
         <div style={{
           position: 'fixed',
-          bottom:   isMobile ? 148 : 86,
+          bottom:   isMobile ? 148 : 'calc(var(--fab-bottom, 24px) + 62px)',
           right:    82,
           zIndex:   199,
           background: 'var(--surface)',
@@ -416,7 +416,7 @@ export default function ImportExportButton({
           maxWidth: 'calc(100vw - 32px)',
           /* The summary can now run to eight rows plus the duplicate picker, which is
              taller than the old four ever were. */
-          maxHeight: 'calc(100vh - 140px)',
+          maxHeight: 'calc(100dvh - var(--fab-bottom, 24px) - 80px)',
           overflowY: 'auto',
           backdropFilter: 'blur(8px)',
           transition: 'width .2s',
@@ -545,7 +545,7 @@ export default function ImportExportButton({
         title="Import / Export local data"
         style={{
           position: 'fixed',
-          bottom:   isMobile ? 76 : 24,
+          bottom:   isMobile ? 76 : 'var(--fab-bottom, 24px)',
           right:    82,
           width:    50, height: 50,
           borderRadius: '50%', border: '1px solid var(--border)',
